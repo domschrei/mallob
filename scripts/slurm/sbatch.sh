@@ -162,26 +162,32 @@ while is_enough_time_remaining; do
     # copy the "cold" instance such that the fresh temporary copy is "warm" for Mallob to read
     if [[ -z "$DS_NOBUFFERCOPY" ]]; then
       # default path, as usually DS_NOBUFFERCOPY is not set
-      buffered_dir="$SCRATCH/buffercopy/$SLURM_JOB_ID/$i"   # unique per job and instance to avoid clashes 
+      # buffered_dir="$SCRATCH/buffercopy/$SLURM_JOB_ID/$i"   # unique per job and instance to avoid clashes 
       t_start=$(date +%s.%N)
       echo "BUFFERCOPY_START $(date +"%T.%3N")"
-      mkdir -p "$buffered_dir"
+      # mkdir -p "$buffered_dir"
+      # it's enough to just read the file to pull it into the filesystems cache
+      # since we start mallob within a fraction of a second after this, and its less I/O on the system
+      if ! cat "$f" > /dev/null; then
+        echo "ERROR: buffer copy/read failed" >&2
+      fi
+      #
       # we want to remember the full original source path, so we copy the whole path
-      if cp --parents "$f" "$buffered_dir" && [[ -s "${buffered_dir%/}/${f#/}" ]]; then
-          f="${buffered_dir%/}/${f#/}" # set to new buffer path and remove double slashes
-        else
-          echo "ERROR: buffer copy failed, using original path $f" >&2
-        fi
+      # if cp --parents "$f" "$buffered_dir" && [[ -s "${buffered_dir%/}/${f#/}" ]]; then
+          # f="${buffered_dir%/}/${f#/}" # set to new buffer path and remove double slashes
+        # else
+          # echo "ERROR: buffer copy failed, using original path $f" >&2
+        # fi
       echo "BUFFERCOPY_END   $(date +"%T.%3N")"
       t_end=$(date +%s.%N)
       awk -v s="$t_start" -v e="$t_end" 'BEGIN { printf "BUFFERCOPY_DUR   %.3f s\n", e - s }'
-      echo "BUFFERED_INSTANCE_PATH $f"
+      # echo "BUFFERED_INSTANCE_PATH $f"
     fi
 
     # If we actually encounter a large filesystem latency, after copying the instance we might no longer have enough time for solving
     if ! is_enough_time_remaining; then
         echo "$(date) JOB $i SKIPPED after copy: only $(slurm_time_left) s left -> returning ID to queue"
-        [[ -z "$DS_NOBUFFERCOPY" ]] && rm -rf "$buffered_dir"
+        # [[ -z "$DS_NOBUFFERCOPY" ]] && rm -rf "$buffered_dir"
         while ! mkdir $lockfile 2>/dev/null; do 
           sleep 0.1; 
         done
@@ -256,24 +262,25 @@ while is_enough_time_remaining; do
     echo "$(date) JOB $i FINISHED"
     sleep 3 # avoid "nodes are still busy" issue?
     echo "$(date) EPILOG"
-    if onHoreka ; then
+    # if onHoreka ; then
       # Horeka doesnt support mpifileutils, so fallback to our manual method
-      $mpicall scripts/slurm/epilogNew.sh
-    else
-      mpicopy="mpiexec -n $((SLURM_NTASKS)) dcp -q"
-      mpicleanup="mpiexec -n $((SLURM_NTASKS)) drm -q --traceless --lite --aggressive"
-      echo "$mpicopy $globallogdir $outputlogdir"
-      if $mpicopy $globallogdir $outputlogdir; then
-        mkdir "$outputlogdir/$i/.alldone"
-        echo "$mpicleanup $globallogdir"
-        $mpicleanup $globallogdir
-      else
-        echo "$(date) WARNING: copy of $globallogdir failed, keeping it on scratch" >&2
-      fi
-    fi
+    # Update: always use the old method, the new dcp/drm hang up multiple times and broke the chains...
+    $mpicall scripts/slurm/epilogNew.sh
+    # else
+      # mpicopy="mpiexec -n $((SLURM_NTASKS)) dcp -q"
+      # mpicleanup="mpiexec -n $((SLURM_NTASKS)) drm -q --traceless --lite --aggressive"
+      # echo "$mpicopy $globallogdir $outputlogdir"
+      # if $mpicopy $globallogdir $outputlogdir; then
+        # mkdir "$outputlogdir/$i/.alldone"
+        # echo "$mpicleanup $globallogdir"
+        # $mpicleanup $globallogdir
+      # else
+        # echo "$(date) WaRNING: copy of $globallogdir failed, keeping it on scratch" >&2
+      # fi
+    # fi
 
     # Clean up the buffered instance
-    [[ -z "$DS_NOBUFFERCOPY" ]] && [[ -n "$buffered_dir" ]] && rm -rf "$buffered_dir"
+    # [[ -z "$DS_NOBUFFERCOPY" ]] && [[ -n "$buffered_dir" ]] && rm -rf "$buffered_dir"
 
 
     echo "$(date) EPILOG END"
