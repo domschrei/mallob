@@ -208,6 +208,7 @@ while is_enough_time_remaining; do
     echo "SLURM_CPUS_PER_TASK: " $SLURM_CPUS_PER_TASK
 
     # TODO Configure Mallob
+    ##-sat-config-files=config/sat/kissat-searchsatunsat.json
     #
     timeout=$DS_SECONDSPERJOB
     preset="$(config/presets/supermuc/satwithpre | tr '\n' ' ')"
