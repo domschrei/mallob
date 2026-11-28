@@ -110,7 +110,7 @@ slurm_job_end=${SLURM_JOB_END_TIME:-$(( starttime + $DS_RUNTIME ))}
 slurm_time_left() { echo $(( slurm_job_end - $(date +%s) )); }
 
 # Buffer times for within Mallob (startup, teardown, ...) and for operations within this sbatch (prolog, epilog, ...)
-SLURM_OVERHEAD_BUFFER=40
+SLURM_OVERHEAD_BUFFER=60
 MALLOB_OVERHEAD_BUFFER=20
 
 is_enough_time_remaining() { 
