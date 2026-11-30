@@ -148,7 +148,7 @@ while is_enough_time_remaining; do
     echo ""
     echo ""
     echo ""
-    echo "try index:    $i"
+    echo "try index: $i"
 
     # Benchmark file
     f=$(cat $benchmarkfile|sed $i'q;d')
