@@ -184,7 +184,10 @@ while is_enough_time_remaining; do
       # echo "BUFFERED_INSTANCE_PATH $f"
     fi
 
-    # If we actually encounter a large filesystem latency, after copying the instance we might no longer have enough time for solving
+    # Pre-create network-disk output directories to avoid many concurrent filesystem manips
+    mkdir -p $(for rank in $(seq 0 $(($SLURM_NTASKS-1))); do echo $outputlogdir/$i/$rank; done)
+
+    # After these filesystem interactions (which can be blocking for >1 minute) we might no longer have enough time for solving, abort in that case and requeue the instance
     if ! is_enough_time_remaining; then
         echo "$(date) JOB $i SKIPPED after copy: only $(slurm_time_left) s left -> returning ID to queue"
         # [[ -z "$DS_NOBUFFERCOPY" ]] && rm -rf "$buffered_dir"
@@ -224,8 +227,6 @@ while is_enough_time_remaining; do
     # DIVISION BY 2 in the solvercount flag -t=... because the slurm variable counts hwthreads since we activated hyperthreading, 
     # but we want to spawn only spawn a SAT-Solver for every physical core, which is half of the number of hwthreads that each process receives
 
-    # Pre-create network-disk output directories to avoid many concurrent filesystem manips
-    mkdir -p $(for rank in $(seq 0 $(($SLURM_NTASKS-1))); do echo $outputlogdir/$i/$rank; done)
 
     export MALLOB_GLOBALLOGDIR=$globallogdir
     export MALLOB_LOCALTMPDIR=$localtmpdir
