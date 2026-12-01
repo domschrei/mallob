@@ -169,8 +169,12 @@ public:
                     actor.formula = &actor.actor->getInputCnf();
                 }
                 assert(actor.formula->size() > 2);
-                assert(actor.formula->at(actor.formula->size() - 2) >= 0); // # vars
-                assert(actor.formula->at(actor.formula->size() - 1) >= 0); // # clauses
+                const int vars =    actor.formula->at(actor.formula->size() - 2);
+                const int clauses = actor.formula->at(actor.formula->size() - 1);
+                assert(vars >= 0);
+                assert(clauses >= 0);
+                LOG(V2_INFO, "SATWP %s returned NUM_VARS %i \n", actor.getId(), vars);
+                LOG(V2_INFO, "SATWP %s returned NUM_CLAUSES %i \n", actor.getId(), clauses);
                 actor.result = res;
                 actor.state = ActorContext::FINISHED;
                 if (!_preprocess_log_dir.empty()) {
