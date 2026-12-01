@@ -363,6 +363,12 @@ void AnytimeSatClauseCommunicator::initiateClauseSharing(JobMessage& msg, int so
         new ClauseSharingSession(_params, _job, snapshot, _cls_history.get(), _current_epoch, compensationFactor)
     );
 
+    if (_job->getJobTree().isRoot()) {
+        _current_session->setUnitSinkCb([&](int unit) {
+            _found_unit_set.insert(unit);
+        });
+    }
+
     // register listener to grab final, filtered shared clauses and share them with other jobs
     _current_session->setAdditionalClauseListener(
         [&, session = _current_session.get()](std::vector<int>& clauses) {

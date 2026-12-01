@@ -53,6 +53,8 @@ private:
     std::unique_ptr<StaticClauseStore<false>> _merge_store;
     bool _priority_based_buffer_merging = false;
 
+    std::function<void(int)> _unit_sink_cb;
+
 public:
     ClauseSharingSession(const Parameters& params, ClauseSharingActor* actor, const JobTreeSnapshot& snapshot,
             HistoricClauseStorage* clsHistory, int epoch, float compensationFactor) : 
@@ -240,6 +242,10 @@ public:
         return _epoch;
     }
 
+    void setUnitSinkCb(const std::function<void(int)> &unitSinkCb) {
+        _unit_sink_cb = unitSinkCb;
+    }
+
     ~ClauseSharingSession() {
         LOG(V5_DEBG, "%s CS CLOSE e=%i\n", _job->getLabel(), _epoch);
         // If not done producing, will send empty clause buffer upwards
@@ -252,6 +258,7 @@ private:
     void applyGlobalFilter(const std::vector<int>& filter, std::vector<int>& clauses) {
         
         InPlaceClauseFiltering filtering(_params, clauses, filter);
+        if (_unit_sink_cb) filtering.setUnitSinkCb(_unit_sink_cb);
         int newSize = filtering.applyAndGetNewSize();
         clauses.resize(newSize);
 

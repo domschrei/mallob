@@ -60,6 +60,8 @@ private:
     MessageSubscription _sub_incoming_crossshared_clauses;
     std::list<std::vector<int>> _incoming_crossshared_clauses;
 
+    robin_hood::unordered_set<int> _found_unit_set;
+
 public:
     AnytimeSatClauseCommunicator(const Parameters& params, BaseSatJob* job, bool internalSharing = true);
     void initCrossSharer();
@@ -76,6 +78,8 @@ public:
     bool hasLocalClausesLeftToShare() const {return _cross_job_clause_sharer && _cross_job_clause_sharer->hasClausesToBroadcastInternally();}
     //Somehow this needed to be public now to have access
     void feedLocalClausesIntoCrossSharing(std::vector<int>& clauses, ClauseSharingSession* session);
+
+    size_t getNbFoundUnits() const {return _found_unit_set.size();}
 
 private:
     bool handleClauseHistoryMessage(int source, int mpiTag, JobMessage& msg);

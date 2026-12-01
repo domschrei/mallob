@@ -149,6 +149,10 @@ void ForkedSatJob::appl_resume() {
 void ForkedSatJob::appl_terminate() {
     if (!_initialized) return;
 
+    if (getJobTree().isRoot() && _clause_comm) {
+        LOG(V2_INFO, "%s UNITS_AT_TERMINATION %lu\n", toStr(), _clause_comm->getNbFoundUnits());
+    }
+
     _core_alloc.returnAllCores();
     _solver->setSolvingState(SolvingStates::ABORTING);
 }
