@@ -168,6 +168,9 @@ public:
                 } else {
                     actor.formula = &actor.actor->getInputCnf();
                 }
+                if (!actor.actor->getFoundUnits().empty()) {
+                    LOG(V2_INFO, "SATWP %s returned %lu units\n", actor.getId(), actor.actor->getFoundUnits().size());
+                }
                 assert(actor.formula->size() > 2);
                 const int vars =    actor.formula->at(actor.formula->size() - 2);
                 const int clauses = actor.formula->at(actor.formula->size() - 1);

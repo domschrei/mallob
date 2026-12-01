@@ -43,6 +43,7 @@ public:
     virtual void interrupt() {}
     virtual void join() {if (_fut_prepro.valid()) _fut_prepro.get();}
     virtual void reconstructSolution(std::vector<int>& sol) = 0;
+    virtual const std::vector<int>& getFoundUnits() const {return _found_units;}
 
     const std::string& getProofFormat() const {return _proof_format;}
 
@@ -104,6 +105,7 @@ protected:
     const std::vector<int>* _input_cnf;
     std::vector<int> _output_cnf;
     std::vector<int> _model;
+    std::vector<int> _found_units; //units passed back when (SAT) job got interrupted
     volatile PreprocessActorResult _result {PENDING};
     std::future<void> _fut_prepro;
     std::future<void> _fut_cnf;

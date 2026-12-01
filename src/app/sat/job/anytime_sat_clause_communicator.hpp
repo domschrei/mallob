@@ -80,6 +80,7 @@ public:
     void feedLocalClausesIntoCrossSharing(std::vector<int>& clauses, ClauseSharingSession* session);
 
     size_t getNbFoundUnits() const {return _found_unit_set.size();}
+    std::vector<int> getFoundUnits() const { return std::vector<int>(_found_unit_set.begin(), _found_unit_set.end());}
 
 private:
     bool handleClauseHistoryMessage(int source, int mpiTag, JobMessage& msg);

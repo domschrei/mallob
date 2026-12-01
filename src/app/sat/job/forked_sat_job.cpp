@@ -495,6 +495,11 @@ bool ForkedSatJob::canHandleIncompleteRevision(int rev) {
     return true;
 }
 
+std::vector<int> ForkedSatJob::getInterruptFeedback() {
+    if (!_clause_comm || !_params.returnUnitsOnInterrupt()) return {};
+    return _clause_comm->getFoundUnits();
+}
+
 int ForkedSatJob::getDemand() const {
     int demand = BaseSatJob::getDemand();
     if (_time_of_retraction_start < 0) {

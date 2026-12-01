@@ -699,8 +699,19 @@ void SchedulingManager::handleJobInterruption(MessageHandle& handle) {
     if (job.getJobTree().isRoot() && reason != SILENT_YIELD
             && (!job.isIncremental() || reason == USER || reason == LIMIT)) {
         // Forward information on aborted job to client
-        MyMpi::isend(job.getJobTree().getParentNodeRank(), 
-            MSG_NOTIFY_CLIENT_JOB_ABORTING, handle.moveRecvData());
+        // Starts with sfixed number of metadata ints.
+        assert(vec.data.size() == INTERRUPT_METADATA_SIZE);
+        // Plus optionally an appended feedback vector by the job (containing for example collected units)
+        auto feedback = job.getInterruptFeedback();
+        // Hacky warning & fallback because I don't want to touch these piping edge cases
+        const int ps = _params.pipeSolutions();
+        if (!feedback.empty() && (ps == MALLOB_PIPE_SOLUTIONS_ALL || (ps == MALLOB_PIPE_SOLUTIONS_LARGE && feedback.size() > 65536))) {
+            LOG(V1_WARN, "[WARN] #%i : dropping %lu ints of interrupt feedback, would be piped without listener (-ps=%i)\n", jobId, feedback.size(), ps);
+            feedback.clear();
+        }
+        vec.data.insert(vec.data.end(), feedback.begin(), feedback.end());
+        MyMpi::isend(job.getJobTree().getParentNodeRank(),
+            MSG_NOTIFY_CLIENT_JOB_ABORTING, vec); //start of vec is the same as handle.moveRecvData()
         LOG(V4_VVER, "#%i sent feedback of interrupt to client\n", jobId);
     }
 

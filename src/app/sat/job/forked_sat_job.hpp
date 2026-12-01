@@ -101,6 +101,7 @@ public:
     virtual void digestHistoricClauses(int epochBegin, int epochEnd, std::vector<int>&& clauses) override;
 
     virtual bool canHandleIncompleteRevision(int rev) override;
+    virtual std::vector<int> getInterruptFeedback() override;
 
 private:
     void doStartSolver();

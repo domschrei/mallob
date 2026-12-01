@@ -783,6 +783,8 @@ void Client::handleSendJobResultInternal(JobResult&& jobResult) {
 void Client::handleAbort(MessageHandle& handle) {
 
     IntVec request = Serializable::get<IntVec>(handle.getRecvData());
+    // At least the fixed metadata, optionally also specialised job-specific feedback appended
+    assert(request.data.size() >= INTERRUPT_METADATA_SIZE);
     int jobId = request[0];
     int rev = request[1];
     auto desc = getActiveJob(jobId);
@@ -803,6 +805,12 @@ void Client::handleAbort(MessageHandle& handle) {
         result.id = jobId;
         result.revision = rev;
         result.result = 0;
+        // The job can return app-specific feedback (e.g. unit clauses)
+        // which we piggyback via the solution vector to the client
+        // which is otherwise left empty on result 0 (UNKNOWN)
+        if (request.data.size() > INTERRUPT_METADATA_SIZE) {
+            result.setSolution(std::vector<int>(request.data.begin() + INTERRUPT_METADATA_SIZE, request.data.end()));
+        }
         _json_interface->handleJobDone(std::move(result), desc->getStatistics(),
             desc->getApplicationId());
     }

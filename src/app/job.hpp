@@ -409,6 +409,8 @@ public:
 
     virtual bool canHandleIncompleteRevision(int rev) {return false;}
 
+    virtual std::vector<int> getInterruptFeedback() {return {};};
+
     // Marks the job to be indestructible as long as pending is true.
     void addChildWaitingForRevision(int rank, int revision, bool sendSkeletonOnly, bool directChild = true) {_children_waiting_for_description.insert({rank, revision, sendSkeletonOnly, directChild});}
     void setDesiredRevision(int revision) {_desired_revision = std::max(_desired_revision, revision);}

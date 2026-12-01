@@ -220,7 +220,14 @@ private:
         res.id = _job_id;
         res.revision = 0;
         res.result = json["result"]["resultcode"];
-        if (res.result == RESULT_UNKNOWN) return res;
+        if (res.result == RESULT_UNKNOWN) {
+            // The job might have returned all the units it found before being interrupted
+            auto &jRes = json["result"];
+            if (jRes.contains("solution") && jRes["solution"].is_array()) {
+                _found_units = jRes["solution"].get<std::vector<int>>();
+            }
+            return res;
+        }
         std::vector<int> solution;
         if (_params.compressModels() && res.result == RESULT_SAT) {
             solution = ModelStringCompressor::decompress(json["result"]["solution"].get<std::string>());
