@@ -179,8 +179,10 @@ public:
                 const int clauses = actor.formula->at(actor.formula->size() - 1);
                 assert(vars >= 0);
                 assert(clauses >= 0);
-                LOG(V2_INFO, "SATWP %s returned NUM_VARS %i \n", actor.getId(), vars);
-                LOG(V2_INFO, "SATWP %s returned NUM_CLAUSES %i \n", actor.getId(), clauses);
+                if (actor.type == ActorContext::ActorType::SATSUMA_EXT || actor.type == ActorContext::ActorType::KISSAT) {
+                    LOG(V2_INFO, "SATWP %s returned VARS %i \n", actor.getId(), vars);
+                    LOG(V2_INFO, "SATWP %s returned CLAUSES %i \n", actor.getId(), clauses);
+                }
                 actor.result = res;
                 actor.state = ActorContext::FINISHED;
                 if (!_preprocess_log_dir.empty()) {
