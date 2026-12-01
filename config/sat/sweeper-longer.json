@@ -1,0 +1,11 @@
+{
+  "rules": [
+    {
+      "backend": "Kissat",
+      "selector": { "type": "flavour", "value": "sweeper" },
+      "settings": [
+        {"type": "set", "key": "puresweep_maxKittenProp", "value": 100000000}
+      ]
+    }
+  ]
+}

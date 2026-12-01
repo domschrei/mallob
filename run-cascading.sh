@@ -8,6 +8,9 @@ INST="$HOME/PhD/instances/sat-and-minisat1m/01d037bf22a943430790eedd667f415e-60-
 INST="$HOME/PhD/instances/sat-and-minisat1m/000a41cdca43be89ed62ea3abf2d0b64-snw_13_9_pre.cnf.xz"
 INST="$HOME/PhD/instances/sat-and-minisat1m/00847fca81490df01b9e239fd6027378-bench_1614.smt2.cnf.xz" #28sec SAT
 
+# difficult "multiplier-circuit-miters" from yalun
+INST="$HOME/PhD/instances/sat26/6ad453d6174581d982c4e75e37a38d79-dobdm_14_1.sanitized.cnf.xz"  #smallest of those from yalun
+
 #SweepResult assertions
 # INST="$HOME/PhD/instances/sat26/9fbe200523c648000d71b2c739093aa2-adv_gc_n100_k13_UNSAT_s42.sanitized.cnf.xz"
 # INST="$HOME/PhD/instances/sat26/9ef9243ff051b32795890fccd6c3f6b2-sum_of_3_cubes_50_bits_91.cnf.xz" # quick sat
@@ -47,14 +50,16 @@ FLAGS=(
  -spd=$OUT_DIR/logs/
  -tmp=$OUT_DIR/tmp/
  -mono-app=SATWITHPRE 
- -satsolver=k 
- -preprocess-config=config/satwithpre/actors_M_SM_SKM_E.json
+ -satsolver=k_
+ -preprocess-config=config/satwithpre/actors_KEM.json
  -sat-config-dirs=config/sat/base/
- -sat-config-files=
+ -sat-config-files=config/sat/sweeper-longer.json
  -v=3
  -cjc=1
  -spl=4
  -ems=0
+ -sweep-max-weak-iters=10
+ -sweep-skip-window=10
 )
 
 echo "${FLAGS[@]}"
