@@ -264,10 +264,13 @@ while is_enough_time_remaining; do
     echo "$(date) JOB $i FINISHED"
     sleep 3 # avoid "nodes are still busy" issue?
     echo "$(date) EPILOG"
+    epilog_start=$(date +%s.%N)
     # if onHoreka ; then
       # Horeka doesnt support mpifileutils, so fallback to our manual method
     # Update: always use the old method, the new dcp/drm hang up multiple times and broke the chains...
+
     $mpicall scripts/slurm/epilogNew.sh
+
     # else
       # mpicopy="mpiexec -n $((SLURM_NTASKS)) dcp -q"
       # mpicleanup="mpiexec -n $((SLURM_NTASKS)) drm -q --traceless --lite --aggressive"
@@ -286,6 +289,8 @@ while is_enough_time_remaining; do
 
 
     echo "$(date) EPILOG END"
+    epilog_end=$(date +%s.%N)
+    awk -v s="$epilog_start" -v e="$epilog_end" 'BEGIN { printf "EPILOG_DUR   %.3f s\n", e - s }'
 
     sleep 3 # maybe a means to avoid "nodes are still busy" srun error?
 
