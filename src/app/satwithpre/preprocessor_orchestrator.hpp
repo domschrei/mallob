@@ -131,7 +131,7 @@ public:
                     for (auto *supplier : actor.actorsSupplyingUnits) {
                         if (!supplier->actor) continue; // finished without ever being launched
                         auto &source = supplier->actor->getFoundUnits();
-                        LOG(V2_INFO, "SATWP %s got %lu units supplied by %s\n", actor.getId(), source.size(), supplier->getId());
+                        LOG(V2_INFO, "SATWP %s got from %s UNITS_SUPPLIED %lu\n", actor.getId(), supplier->getId(), source.size());
                         suppliedUnits.insert(suppliedUnits.end(), source.begin(), source.end());
                     }
                 }
