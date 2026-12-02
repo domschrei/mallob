@@ -97,8 +97,74 @@ public:
                     continue;
                 }
 
+                std::vector<int> suppliedUnits{};
+
+                // In case we get units supplied via job interruption instead of streamed,
+                // we need to finish these interruption(s) before we can launch this job
+                if (!actor.actorsSupplyingUnits.empty()) {
+                    // Only signal interrupt once, because the interrupt branch later re-sets the guard value to 0
+                    if (!actor.waitingForSuppliers) {
+                        actor.waitingForSuppliers = true;
+                        if (_params.returnUnitsOnInterrupt()==false && _params.preprocessStreamUnits()==false) {
+                            LOG(V0_CRIT, "[ERROR] SATWP %s needs suppliers to return units on interrupt (-ruoi=1) or stream them (-psu=1), choose at least one.\n", actor.getId());
+                        }
+                        if (_params.preprocessBalancing()!=0 && _params.preprocessStreamUnits()==false) {
+                            LOG(V0_CRIT, "[ERROR] SATWP %s needs suppliers to be interrupted immediately (-pb=0) or stream their units (-psu=1), choose at least one.\n", actor.getId());
+                        }
+                        for (auto& other : actor.actorsBeingDisplaced) {
+                            if (other->timeOfSignalledDisplacement <= 0) {
+                                LOG(V2_INFO, "SATWP %s --displace--> %s\n", actor.getId(), other->getId());
+                                other->timeOfSignalledDisplacement = Timer::elapsedSeconds();
+                            }
+                        }
+                    }
+                    bool suppliersReady = true;
+                    for (auto *supplier : actor.actorsSupplyingUnits) {
+                       if (supplier->state != ActorContext::FINISHED) {
+                           suppliersReady = false;
+                       }
+                    }
+                    if (!suppliersReady)
+                        continue;
+
+                    // All supplying actors provided their units
+                    for (auto *supplier : actor.actorsSupplyingUnits) {
+                        if (!supplier->actor) continue; // finished without ever being launched
+                        auto &source = supplier->actor->getFoundUnits();
+                        LOG(V2_INFO, "SATWP %s got %lu units supplied by %s\n", actor.getId(), source.size(), supplier->getId());
+                        suppliedUnits.insert(suppliedUnits.end(), source.begin(), source.end());
+                    }
+                }
+
                 // prerequisite done: initialize actor
                 auto formula = actor.prerequisite ? actor.prerequisite->formula : &_base_cnf;
+
+                // append units if there are any
+                if (!suppliedUnits.empty()) {
+                    std::vector<int> new_formula;
+                    const size_t old_size = formula->size();
+                    // Formulas have two metadata entries at the end!!
+                    constexpr int FORMULA_METADATA = 2;
+                    const int nbVars = formula->at(old_size - 2);
+                    const int nbClauses = formula->at(old_size - 1);
+                    const float t0 = Timer::elapsedSeconds();
+                    new_formula.reserve(formula->size() + 2 * suppliedUnits.size());
+                    new_formula.insert(new_formula.end(), formula->begin(), formula->end() - FORMULA_METADATA); // full copy once
+                    for (int unit : suppliedUnits) {
+                        assert(unit != 0 && std::abs(unit) <= nbVars);
+                        new_formula.push_back(unit);
+                        new_formula.push_back(0);
+                    }
+                    new_formula.push_back(nbVars);
+                    new_formula.push_back(nbClauses + (int) suppliedUnits.size()); // update
+                    _modified_cnfs.push_back(std::move(new_formula));
+                    formula = &_modified_cnfs.back();
+                    const float t1 = Timer::elapsedSeconds();
+                    LOG(V2_INFO, "SATWP %s input formula increased from %lu to %lu (+%lu)\n", actor.getId(), old_size, formula->size(), formula->size() - old_size);
+                    LOG(V2_INFO, "SATWP %s input formula modification took %f s \n", actor.getId(), t1 - t0);
+                }
+
+
                 auto name = std::to_string(actorIdx) + ":";
                 if (!actor.groupId.empty()) actor.groupId = "#" + std::to_string(_desc.getId()) + ":" + actor.groupId;
                 Parameters params(_params);

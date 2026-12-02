@@ -72,6 +72,7 @@ public:
             std::string prerequisiteId;   // empty == no prerequisite
             bool hasPrerequisite = false;
             std::vector<std::string> displacedIds;
+            std::vector<std::string> supplyingIds;
         };
         tsl::robin_map<std::string, PendingLinks> pending;
 
@@ -114,6 +115,16 @@ public:
                     links.displacedIds.push_back(d.get<std::string>());
                 }
             }
+            if (entry.contains("actorsSupplyingUnits")) {
+                const auto& disp = entry.at("actorsSupplyingUnits");
+                if (!disp.is_array()) {
+                    throw ParseError("ActorConfigParser: actor '" + id +
+                                      "': 'actorsSupplyingUnits' must be an array");
+                }
+                for (const auto& d : disp) {
+                    links.supplyingIds.push_back(d.get<std::string>());
+                }
+            }
             pending.emplace(id, std::move(links));
         }
 
@@ -144,6 +155,16 @@ public:
                 }
                 ctx.actorsBeingDisplaced.push_back(it->second);
             }
+
+            ctx.actorsSupplyingUnits.reserve(links.supplyingIds.size());
+            for (const auto& dispId : links.supplyingIds) {
+                auto it = byId.find(dispId);
+                if (it == byId.end()) {
+                    throw ParseError("ActorConfigParser: actor '" + ctx.id +
+                                      "' references unknown supplying actor '" + dispId + "'");
+                }
+                ctx.actorsSupplyingUnits.push_back(it->second);
+            }
         }
 
         // --- Sanity check: prerequisite chains must not form a cycle.
@@ -163,6 +184,9 @@ public:
         j["actorsBeingDisplaced"] = nlohmann::json::array();
         for (const auto* d : ctx.actorsBeingDisplaced) {
             j["actorsBeingDisplaced"].push_back(d->id);
+        }
+        for (const auto* d : ctx.actorsSupplyingUnits) {
+            j["actorsSupplyingUnits"].push_back(d->id);
         }
         j["onlyStartIfPrerequisiteSimplified"] = ctx.onlyStartIfPrerequisiteSimplified;
         return j;

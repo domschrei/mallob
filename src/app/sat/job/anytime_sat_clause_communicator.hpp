@@ -60,7 +60,8 @@ private:
     MessageSubscription _sub_incoming_crossshared_clauses;
     std::list<std::vector<int>> _incoming_crossshared_clauses;
 
-    robin_hood::unordered_set<int> _found_unit_set;
+    robin_hood::unordered_set<int> _found_unit_set; // all collected units (deduplicated)
+    // std::vector<int> _units_to_stream; // new units not yet streamed to the client
 
 public:
     AnytimeSatClauseCommunicator(const Parameters& params, BaseSatJob* job, bool internalSharing = true);

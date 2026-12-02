@@ -106,6 +106,16 @@ void AnytimeSatClauseCommunicator::communicate() {
             _cancelled_sessions.emplace_back(_current_session.release());
         }
     }
+
+    // if (!_units_to_stream.empty()) {
+        // assert(_job->getJobTree().isRoot());
+        // IntVec msg {_job->getId()};
+        // msg.data.insert(msg.data.end(), _units_to_stream.begin(), _units_to_stream.end());
+        // LOG(V2_INFO, "%s Stream %lu units to client orchestrator [%i] \n", _job->toStr(), _units_to_stream.size(), _job->getJobTree().getParentNodeRank());
+        // _units_to_stream.clear();
+        // MyMpi::isend(_job->getJobTree().getParentNodeRank(), MSG_SEND_UNITS_TO_CLIENT_JOB, msg);
+    // }
+
     if (_cross_sharing_session) {
         _cross_job_clause_sharer->setClauseBufferRevision(_job->getClausesRevision());
         _cross_sharing_session->advanceSharing();
@@ -363,8 +373,13 @@ void AnytimeSatClauseCommunicator::initiateClauseSharing(JobMessage& msg, int so
         new ClauseSharingSession(_params, _job, snapshot, _cls_history.get(), _current_epoch, compensationFactor)
     );
 
-    if (_job->getJobTree().isRoot()) {
+    if (_job->getJobTree().isRoot() && _params.returnUnitsOnInterrupt()) {
         _current_session->setUnitSinkCb([&](int unit) {
+            // Always try to insert units, because we also want them at the end of the job.
+            // Additionally, we can also stream them directly somewhere, e.g. the Cascading Orchestrator
+            // if (_found_unit_set.insert(unit).second && _params.preprocessStreamUnits()) {
+                // _units_to_stream.push_back(unit);
+            // }
             _found_unit_set.insert(unit);
         });
     }

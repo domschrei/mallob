@@ -20,3 +20,5 @@ OPT_STRING(overrideSatOptions, "oso", "override-sat-options", "",
 OPT_STRING(preprocessConfig, "preprocess-config", "", "config/satwithpre/actors_default.json",
     "JSON file to configure the cascading preprocessing actors")
 OPT_STRING(preprocessLogDir, "preprocess-log", "", "", "Directory to log preprocessor formulas and models to")
+OPT_BOOL(preprocessStreamUnits, "psu", "preprocess-stream-units", false, "A MallobSAT actor streams its units continously to the orchestrator")
+

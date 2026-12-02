@@ -106,7 +106,7 @@ OPTION_GROUP(grpAppSatSharing, "app/sat/sharing", "Clause sharing configuration"
    ">=1: Replace LBD values with a rating based on how many clause literals are in the original (0th increment) variable range; 1=for cross-sharing only, 2=always. "
    ">=1 also overrides -lbdpi=1 -lbdpo=1 -pbbm=1 for cross-sharing ONLY.")
  OPT_BOOL(crossShareAll, "csa", "cross-share-all", true, "Cross-share (-cjc=1) clauses from intra-job sharing automatically")
- OPT_BOOL(returnUnitsOnInterrupt, "ruoi", "return-units-on-interrupt", false, "An interrupted SAT job sends its collected units back to the client, via the UNKNOWN result's solution field")
+ OPT_BOOL(returnUnitsOnInterrupt, "ruoi", "return-units-on-interrupt", false, "An interrupted SAT job sends its collected units back to the client via the solution field of the UNKNOWN result")
 
 OPTION_GROUP(grpAppSatDiversification, "app/sat/diversification", "Diversification options")
  OPT_BOOL(diversifySeeds,                   "div-seeds", "",                             true,              "Diversify solvers with different random seeds")

@@ -10,6 +10,8 @@ struct ActorContext {
     enum ActorType {SATSUMA_INT, SATSUMA_EXT, KISSAT, LINGELING, MALLOBSAT, MALLOBSWEEP} type;
     ActorContext* prerequisite {nullptr};
     std::vector<ActorContext*> actorsBeingDisplaced;
+    std::vector<ActorContext*> actorsSupplyingUnits;
+    bool waitingForSuppliers {false};
     bool onlyStartIfPrerequisiteSimplified {false};
 
     std::string options;
