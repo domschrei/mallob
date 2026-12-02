@@ -157,31 +157,27 @@ while is_enough_time_remaining; do
     globallogdir="${localtmpdir_base}/$i"
     outputlogdir="${globallogdir_base}"
 
-    # We can be unlucky with the filesystem even a simple single file read can take more than a minute to complete.
-    # To buffer such latencies such that Mallob doesn't see them (and they don't count towards Mallobs time),
-    # copy the "cold" instance such that the fresh temporary copy is "warm" for Mallob to read
+    # Filesystem can take a long time to provide a simple file - warm it up, such that solver doesn't eat that delay
     if [[ -z "$DS_NOBUFFERCOPY" ]]; then
       # default path, as usually DS_NOBUFFERCOPY is not set
-      # buffered_dir="$SCRATCH/buffercopy/$SLURM_JOB_ID/$i"   # unique per job and instance to avoid clashes 
+      buffered_dir="$SCRATCH/buffercopy/$SLURM_JOB_ID/$i"   # unique per job and instance to avoid clashes 
       t_start=$(date +%s.%N)
       echo "BUFFERCOPY_START $(date +"%T.%3N")"
-      # mkdir -p "$buffered_dir"
-      # it's enough to just read the file to pull it into the filesystems cache
-      # since we start mallob within a fraction of a second after this, and its less I/O on the system
-      if ! cat "$f" > /dev/null; then
-        echo "ERROR: buffer copy/read failed" >&2
-      fi
+      mkdir -p "$buffered_dir"
+      # if ! cat "$f" > /dev/null; then
+        # echo "ERROR: buffer copy/read failed" >&2
+      # fi
       #
       # we want to remember the full original source path, so we copy the whole path
-      # if cp --parents "$f" "$buffered_dir" && [[ -s "${buffered_dir%/}/${f#/}" ]]; then
-          # f="${buffered_dir%/}/${f#/}" # set to new buffer path and remove double slashes
-        # else
-          # echo "ERROR: buffer copy failed, using original path $f" >&2
-        # fi
+      if cp --parents "$f" "$buffered_dir" && [[ -s "${buffered_dir%/}/${f#/}" ]]; then
+          f="${buffered_dir%/}/${f#/}" # set to new buffer path and remove double slashes
+        else
+          echo "ERROR: buffer copy failed, using original path $f" >&2
+      fi
       echo "BUFFERCOPY_END   $(date +"%T.%3N")"
       t_end=$(date +%s.%N)
       awk -v s="$t_start" -v e="$t_end" 'BEGIN { printf "BUFFERCOPY_DUR   %.3f s\n", e - s }'
-      # echo "BUFFERED_INSTANCE_PATH $f"
+      echo "BUFFERED_INSTANCE_PATH $f"
     fi
 
     # Pre-create network-disk output directories to avoid many concurrent filesystem manips
@@ -190,7 +186,7 @@ while is_enough_time_remaining; do
     # After these filesystem interactions (which can be blocking for >1 minute) we might no longer have enough time for solving, abort in that case and requeue the instance
     if ! is_enough_time_remaining; then
         echo "$(date) JOB $i SKIPPED after copy: only $(slurm_time_left) s left -> returning ID to queue"
-        # [[ -z "$DS_NOBUFFERCOPY" ]] && rm -rf "$buffered_dir"
+        [[ -z "$DS_NOBUFFERCOPY" ]] && rm -rf "$buffered_dir"
         while ! mkdir $lockfile 2>/dev/null; do 
           sleep 0.1; 
         done
@@ -285,7 +281,7 @@ while is_enough_time_remaining; do
     # fi
 
     # Clean up the buffered instance
-    # [[ -z "$DS_NOBUFFERCOPY" ]] && [[ -n "$buffered_dir" ]] && rm -rf "$buffered_dir"
+    [[ -z "$DS_NOBUFFERCOPY" ]] && [[ -n "$buffered_dir" ]] && rm -rf "$buffered_dir"
 
 
     echo "$(date) EPILOG END"
