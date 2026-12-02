@@ -1,0 +1,24 @@
+[
+    {
+        "id": "M",
+        "type": "MALLOBSAT",
+        "prerequisite": null,
+        "actorsBeingDisplaced": [],
+        "onlyStartIfPrerequisiteSimplified": false
+    },
+    {
+        "id": "K",
+        "type": "KISSAT",
+        "prerequisite": null,
+        "actorsBeingDisplaced": [],
+        "onlyStartIfPrerequisiteSimplified": false
+    },
+    {
+        "id": "KM",
+        "type": "MALLOBSAT",
+        "prerequisite": "K",
+        "actorsBeingDisplaced": ["M"],
+        "actorsSupplyingUnits": ["M"],
+        "onlyStartIfPrerequisiteSimplified": true
+    }
+]
