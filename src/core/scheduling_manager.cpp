@@ -983,7 +983,7 @@ void SchedulingManager::propagateVolumeUpdate(Job& job, int volume, int balancin
     auto& tree = job.getJobTree();
 
     // Handle existing and potential children
-    struct ChildPosition {bool has; int rank; int index; bool left;};
+    struct ChildPosition {bool has; int index; int rank; bool left;};
     std::vector<ChildPosition> children{
         {tree.hasLeftChild(), tree.getLeftChildIndex(), tree.getLeftChildNodeRank(), true},
         {tree.hasRightChild(), tree.getRightChildIndex(), tree.getRightChildNodeRank(), false}

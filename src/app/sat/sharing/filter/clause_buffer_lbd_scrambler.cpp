@@ -20,7 +20,7 @@ std::vector<int> ClauseBufferLbdScrambler::scrambleLbdScores() {
     std::vector<int> outbuf;
     outbuf.reserve(_reader.getBufferSize());
     BufferBuilder builder(-1, _params.strictClauseLengthLimit()+ClauseMetadata::numInts(),
-        false, &outbuf);
+        &outbuf);
 
     std::vector<int*> clausePtrs;
     int clauseLength = 2;

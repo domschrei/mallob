@@ -256,7 +256,7 @@ public:
 
         reader = _clause_store->getBufferReader(_cross_shared_clauses.data(), _cross_shared_clauses.size());
         reader.setFilterBitset(importingSolvers[0].filter);
-        BufferBuilder builder(-1, 255, false);
+        BufferBuilder builder(-1, 255);
         ClauseHistogram hist(_cs_params.strictClauseLengthLimit()+ClauseMetadata::numInts());
         while (true) {
             Mallob::Clause clause = reader.getNextIncomingClause();

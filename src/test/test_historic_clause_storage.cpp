@@ -17,8 +17,12 @@ void testIntervalOverlap() {
     // partial overlaps (either side)
     assert(areIntervalsOverlapping(1, 4, 3, 6));
     assert(areIntervalsOverlapping(3, 6, 1, 4));
-    // first interval contained in second
+    // one interval strictly contained in the other (either side)
     assert(areIntervalsOverlapping(3, 4, 2, 5));
+    assert(areIntervalsOverlapping(2, 5, 3, 4));
+    // same begin or same end, different lengths
+    assert(areIntervalsOverlapping(2, 3, 2, 5));
+    assert(areIntervalsOverlapping(2, 5, 4, 5));
     // disjoint and adjacent intervals (half-open semantics)
     assert(!areIntervalsOverlapping(1, 2, 3, 4));
     assert(!areIntervalsOverlapping(3, 4, 1, 2));
@@ -48,7 +52,6 @@ void testConsecutiveImports() {
     setup.numLiterals = 1500;
     setup.maxEffectiveClauseLength = 20;
     setup.maxLbdPartitionedSize = 2;
-    setup.slotsForSumOfLengthAndLbd = false;
     setup.useChecksums = false;
 
     // No job is needed as long as no epochs go missing

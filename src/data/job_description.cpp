@@ -1,11 +1,17 @@
 
 #include <assert.h>
 #include <cstdint>
+#include <cstdlib>
 
 #include "job_description.hpp"
 #include "util/logger.hpp"
 
 void JobDescription::beginInitialization(int revision) {
+    if (revision < 0) {
+        // e.g., a default-constructed JobDescription (revision -1) which was not set up properly
+        LOG(V0_CRIT, "[ERROR] JobDescription #%i: beginInitialization with invalid revision %i\n", _id, revision);
+        abort();
+    }
     _revision = revision;
     while (_revision >= _data_per_revision.size()) _data_per_revision.emplace_back();
     _data_per_revision[_revision].reset(new std::vector<uint8_t>(

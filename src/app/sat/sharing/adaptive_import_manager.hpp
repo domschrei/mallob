@@ -29,7 +29,6 @@ public:
             pcbSetup.maxFreeEffectiveClauseLength = setup.freeMaxLitsPerClause+ClauseMetadata::numInts();
             pcbSetup.maxLbdPartitionedSize = 2;
             pcbSetup.numLiterals = getLiteralBudget(setup);
-            pcbSetup.slotsForSumOfLengthAndLbd = false;
             pcbSetup.useChecksums = false;
             return pcbSetup;
         }()),

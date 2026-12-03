@@ -438,7 +438,7 @@ bool SweepJob::checkCrossCommNeedsAdvancing(const std::string &from) {
 			LOGGER(_sweeplogger, V3_VERB, "SWEEP _clause_comm->hasLocalClausesLeftToShare() == true . Advancing now. Called from:  %s \n", from.c_str());
 			//try to get the cross-job sharer to finish
 			for (int i=0; i<5; i++) {
-				BufferBuilder bb(-1,10,false);
+				BufferBuilder bb(-1,10);
 				auto buffer = bb.extractBuffer();
 				_clause_comm->feedLocalClausesIntoCrossSharing(buffer, nullptr);
 			}
@@ -1723,7 +1723,7 @@ void SweepJob::crossjob_rootReceiveClauses(std::vector<int>  &&clauses) {
 		return;
 	}
 	LOGGER(_sweeplogger,V4_VVER, "SWEEP storing part of received XTCS size %i\n",clauses.size());
-	auto reader = BufferReader(clauses.data(), clauses.size(), 10, false);
+	auto reader = BufferReader(clauses.data(), clauses.size(), 10);
 	auto clause = reader.getNextIncomingClause();
 	{
 		int before = _crossjob_root_received_units.size();

@@ -5,9 +5,9 @@
 #include "app/sat/data/clause.hpp"
 #include "app/sat/sharing/buffer/buffer_iterator.hpp"
 
-BufferReader::BufferReader(int* buffer, int size, int maxEffClauseLength, bool slotsForSumOfLengthAndLbd, bool useChecksum) : 
+BufferReader::BufferReader(int* buffer, int size, int maxEffClauseLength, bool useChecksum) : 
         _buffer(buffer), _size(size),
-        _it(maxEffClauseLength, slotsForSumOfLengthAndLbd),
+        _it(maxEffClauseLength),
         _use_checksum(useChecksum) {
     
     int numInts = sizeof(size_t)/sizeof(int);

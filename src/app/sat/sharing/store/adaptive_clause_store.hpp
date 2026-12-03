@@ -9,7 +9,6 @@
 #include "app/sat/data/clause_histogram.hpp"
 #include "app/sat/sharing/buffer/buffer_merger.hpp"
 #include "app/sat/sharing/store/generic_clause_store.hpp"
-#include "bucket_label.hpp"
 #include "util/logger.hpp"
 #include "clause_slot.hpp"
 
@@ -24,16 +23,14 @@ private:
 
     std::atomic_int _max_admissible_slot_idx;
 
-    enum ClauseSlotMode {SAME_SUM_OF_SIZE_AND_LBD, SAME_SIZE, SAME_SIZE_AND_LBD};
+    enum ClauseSlotMode {SAME_SIZE, SAME_SIZE_AND_LBD};
     robin_hood::unordered_flat_map<std::pair<int, int>, std::pair<int, ClauseSlotMode>, IntPairHasher> _size_lbd_to_slot_idx_mode;
 
     int _max_lbd_partitioned_size;
     int _max_eff_clause_length;
     int _max_free_eff_clause_length;
-    bool _slots_for_sum_of_length_and_lbd;
 
     bool _use_checksum;
-    BucketLabel _bucket_iterator;
 
     int _next_pop_idx {0};
     bool _reset_pop_idx {false};
@@ -46,7 +43,6 @@ public:
         int maxFreeEffectiveClauseLength = 1;
         int maxLbdPartitionedSize = 2;
         bool useChecksums = false;
-        bool slotsForSumOfLengthAndLbd = false;
         bool resetLbdAtExport = false;
     };
 
@@ -56,14 +52,7 @@ public:
         _max_lbd_partitioned_size(setup.maxLbdPartitionedSize),
         _max_eff_clause_length(setup.maxEffectiveClauseLength),
         _max_free_eff_clause_length(setup.maxFreeEffectiveClauseLength),
-        _slots_for_sum_of_length_and_lbd(setup.slotsForSumOfLengthAndLbd),
-        _use_checksum(setup.useChecksums),
-        _bucket_iterator(setup.slotsForSumOfLengthAndLbd ? 
-            BucketLabel::MINIMIZE_SUM_OF_SIZE_AND_LBD : BucketLabel::MINIMIZE_SIZE, 
-            setup.maxLbdPartitionedSize) {
-
-        // Choose max. sum such that the largest legal clauses will be admitted iff they have LBD 2. 
-        int maxSumOfLengthAndLbd = setup.maxEffectiveClauseLength+2;
+        _use_checksum(setup.useChecksums) {
 
         // Iterate over all possible clause length - LBD combinations
         for (int clauseLength = 1; clauseLength <= setup.maxEffectiveClauseLength; clauseLength++) {
@@ -74,13 +63,7 @@ public:
                 ClauseSlotMode opMode;
 
                 // Decide what kind of slot we need for this combination
-                int sumOfLengthAndLbd = clauseLength+lbd;
-                if (setup.slotsForSumOfLengthAndLbd && sumOfLengthAndLbd >= 6 
-                        && sumOfLengthAndLbd <= maxSumOfLengthAndLbd) {
-                    // Shared slot for all clauses of this length+lbd sum
-                    opMode = ClauseSlotMode::SAME_SUM_OF_SIZE_AND_LBD;
-                    representantKey = std::pair<int, int>(sumOfLengthAndLbd-2, 2);
-                } else if (clauseLength > setup.maxLbdPartitionedSize) {
+                if (clauseLength > setup.maxLbdPartitionedSize) {
                     // Slot for all clauses of this length
                     opMode = ClauseSlotMode::SAME_SIZE;
                     representantKey = std::pair<int, int>(clauseLength, clauseLength);
@@ -194,7 +177,7 @@ public:
             ExportMode mode = ANY, bool sortClauses = true, 
             std::function<void(int*)> clauseDataConverter = [](int*){}) override {
 
-        BufferBuilder builder(sizeLimit, _max_eff_clause_length, _slots_for_sum_of_length_and_lbd);
+        BufferBuilder builder(sizeLimit, _max_eff_clause_length);
         builder.setFreeClauseLengthLimit(_max_free_eff_clause_length);
 
         if (mode != NONUNITS) {
@@ -228,7 +211,7 @@ public:
 
     std::vector<int> readBuffer() override {
 
-        BufferBuilder builder(INT_MAX, _max_eff_clause_length, _slots_for_sum_of_length_and_lbd);
+        BufferBuilder builder(INT_MAX, _max_eff_clause_length);
         builder.setFreeClauseLengthLimit(_max_free_eff_clause_length);
         for (auto& slot : _slots) {
             slot->readAll(builder);
@@ -237,18 +220,18 @@ public:
     }
 
     BufferReader getBufferReader(int* begin, size_t size, bool useChecksums = false) const override {
-        return BufferReader(begin, size, _max_eff_clause_length, _slots_for_sum_of_length_and_lbd, useChecksums);
+        return BufferReader(begin, size, _max_eff_clause_length, useChecksums);
     }
 
     BufferMerger getBufferMerger(int sizeLimit) const {
-        return BufferMerger(sizeLimit, _max_eff_clause_length, 0, _slots_for_sum_of_length_and_lbd, _use_checksum);
+        return BufferMerger(sizeLimit, _max_eff_clause_length, 0, _use_checksum);
     }
 
     BufferBuilder getBufferBuilder(std::vector<int>* out, int totalLiteralLimit = -1) const {
-        return BufferBuilder(totalLiteralLimit, _max_eff_clause_length, _slots_for_sum_of_length_and_lbd, out);
+        return BufferBuilder(totalLiteralLimit, _max_eff_clause_length, out);
     }
     BufferBuilder getBufferBuilder(int totalLiteralLimit) const override {
-        return BufferBuilder(totalLiteralLimit, _max_eff_clause_length, _slots_for_sum_of_length_and_lbd);
+        return BufferBuilder(totalLiteralLimit, _max_eff_clause_length);
     }
 
     int getCurrentlyUsedLiterals() const override {

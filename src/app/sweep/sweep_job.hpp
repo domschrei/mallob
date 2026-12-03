@@ -394,7 +394,7 @@ private:
 		const int eq_size = md.eq_size;
 		if (!md.foundUnsat && _clause_comm && _params.crossJobCommunication()) {
 			assert(_clause_comm || log_return_false("Sweep ERROR: _clause_comm object missing\n"));
-			BufferBuilder bb(-1, 10, false);
+			BufferBuilder bb(-1, 10);
 			if (_params.sweepXTCSsend()) {
 				//Payload Format: [eqs, units, metadata]
 				//Read units, which are stored directly after the equivalences

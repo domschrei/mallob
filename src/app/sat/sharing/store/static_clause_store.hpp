@@ -397,11 +397,11 @@ public:
     }
 
     BufferReader getBufferReader(int* data, size_t buflen, bool useChecksums = false) const override {
-        return BufferReader(data, buflen, _max_eff_clause_length, false, useChecksums);
+        return BufferReader(data, buflen, _max_eff_clause_length, useChecksums);
     }
 
     BufferBuilder getBufferBuilder(int limit) const override {
-        BufferBuilder builder(limit, _max_eff_clause_length, false);
+        BufferBuilder builder(limit, _max_eff_clause_length);
         builder.setFreeClauseLengthLimit(_max_nb_free_lits);
         return builder;
     }

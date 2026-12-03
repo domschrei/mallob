@@ -12,12 +12,10 @@ private:
     int* _buffer;
     int _size;
     int _max_eff_clause_length;
-    bool _slots_for_sum_of_length_and_lbd;
 
 public:
-    BufferReducer(int* buffer, int size, int maxEffClauseLength, bool slotsForSumOfLengthAndLbd) : 
-        _buffer(buffer), _size(size), _max_eff_clause_length(maxEffClauseLength), 
-        _slots_for_sum_of_length_and_lbd(slotsForSumOfLengthAndLbd) {}
+    BufferReducer(int* buffer, int size, int maxEffClauseLength) : 
+        _buffer(buffer), _size(size), _max_eff_clause_length(maxEffClauseLength) {}
 
     int reduce(std::function<bool()> acceptor) {
         return reduceTemplated(acceptor);
@@ -36,7 +34,7 @@ private:
         size_t currentPos = numInts+1;
         size_t currentWritePos = currentPos;
 
-        BufferIterator it(_max_eff_clause_length, _slots_for_sum_of_length_and_lbd);
+        BufferIterator it(_max_eff_clause_length);
         Mallob::Clause currentClause(nullptr, it.clauseLength, it.lbd);
         
         // Local variable we count down on

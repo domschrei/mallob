@@ -22,21 +22,10 @@
 #include "app/sat/data/clause_comparison.hpp"
 #include "app/sat/sharing/buffer/buffer_iterator.hpp"
 #include "app/sat/sharing/buffer/buffer_reader.hpp"
-#include "app/sat/sharing/store/bucket_label.hpp"
 #include "util/hashing.hpp"
 
 bool insertUntilSuccess(AdaptiveClauseStore& cdb, size_t prodId, Clause& c) {
     return cdb.addClause(c);
-}
-
-void testSumBucketLabel() {
-    LOG(V2_INFO, "Testing sum-mode bucket label ...\n");
-    BucketLabel l(BucketLabel::MINIMIZE_SUM_OF_SIZE_AND_LBD, /*maxLbdPartitionedSize=*/5);
-    int maxClauseSize = 20;
-    while (l.size+l.lbd <= maxClauseSize+2) {
-        LOG(V2_INFO, "size=%i lbd=%i\n", l.size, l.lbd);
-        l.next();
-    }
 }
 
 void testMinimal() {
@@ -46,7 +35,6 @@ void testMinimal() {
     setup.maxEffectiveClauseLength = 10;
     setup.maxLbdPartitionedSize = 5;
     setup.numLiterals = 1500;
-    setup.slotsForSumOfLengthAndLbd = false; // default (-gclls=0)
 
     AdaptiveClauseStore cdb(setup);
     bool success = true;
@@ -81,7 +69,6 @@ void testMerge() {
     setup.maxEffectiveClauseLength = 3;
     setup.maxLbdPartitionedSize = 5;
     setup.numLiterals = 1'500'000;
-    setup.slotsForSumOfLengthAndLbd = false; // default (-gclls=0)
     int numBuffers = 4;
     int numClausesPerBuffer = 100000;
 
@@ -110,10 +97,7 @@ void testMerge() {
 
         auto reader = cdb.getBufferReader(buf.data(), buf.size());
         Clause lastClause;
-        ClauseComparator compare(setup.slotsForSumOfLengthAndLbd ?
-            (AbstractClauseThreewayComparator*) new LengthLbdSumClauseThreewayComparator(setup.maxEffectiveClauseLength+2) :
-            (AbstractClauseThreewayComparator*) new LexicographicClauseThreewayComparator()
-        );;
+        ClauseComparator compare(new LexicographicClauseThreewayComparator());
         int clsIdx = 0;
         while (true) {
             auto cls = reader.getNextIncomingClause();
@@ -172,14 +156,13 @@ void testReduce() {
     setup.maxEffectiveClauseLength = 10;
     setup.maxLbdPartitionedSize = 5;
     setup.numLiterals = 1500;
-    setup.slotsForSumOfLengthAndLbd = false; // default (-gclls=0)
 
     AdaptiveClauseStore cdb(setup);
     bool success = true;
     
     const int nbMaxClausesPerSlot = 10;
     int nbClausesThisSlot = 0;
-    BufferIterator it(setup.maxEffectiveClauseLength, setup.slotsForSumOfLengthAndLbd);
+    BufferIterator it(setup.maxEffectiveClauseLength);
 
     while (success) {
         std::vector<int> lits(it.clauseLength);
@@ -202,41 +185,41 @@ void testReduce() {
 
     {
         auto copiedBuf = buf;
-        BufferReducer reducer(copiedBuf.data(), copiedBuf.size(), setup.maxEffectiveClauseLength, setup.slotsForSumOfLengthAndLbd);
+        BufferReducer reducer(copiedBuf.data(), copiedBuf.size(), setup.maxEffectiveClauseLength);
         int newSize = reducer.reduce([&](const Mallob::Clause& c) {
             return true;
         });
         copiedBuf.resize(newSize);
         assert(copiedBuf == buf);
 
-        BufferReader reader(copiedBuf.data(), copiedBuf.size(), setup.maxEffectiveClauseLength, setup.slotsForSumOfLengthAndLbd);
+        BufferReader reader(copiedBuf.data(), copiedBuf.size(), setup.maxEffectiveClauseLength);
         int nbClauses = 0;
         while (reader.getNextIncomingClause().begin != nullptr) nbClauses++;
         assert(nbClauses == numExportedClauses);
     }
     {
         auto copiedBuf = buf;
-        BufferReducer reducer(copiedBuf.data(), copiedBuf.size(), setup.maxEffectiveClauseLength, setup.slotsForSumOfLengthAndLbd);
+        BufferReducer reducer(copiedBuf.data(), copiedBuf.size(), setup.maxEffectiveClauseLength);
         int newSize = reducer.reduce([&](const Mallob::Clause& c) {
             return false;
         });
         copiedBuf.resize(newSize);
 
-        BufferReader reader(copiedBuf.data(), copiedBuf.size(), setup.maxEffectiveClauseLength, setup.slotsForSumOfLengthAndLbd);
+        BufferReader reader(copiedBuf.data(), copiedBuf.size(), setup.maxEffectiveClauseLength);
         int nbClauses = 0;
         while (reader.getNextIncomingClause().begin != nullptr) nbClauses++;
         assert(nbClauses == 0);
     }
     {
         auto copiedBuf = buf;
-        BufferReducer reducer(copiedBuf.data(), copiedBuf.size(), setup.maxEffectiveClauseLength, setup.slotsForSumOfLengthAndLbd);
+        BufferReducer reducer(copiedBuf.data(), copiedBuf.size(), setup.maxEffectiveClauseLength);
         auto reductor = [&](const Mallob::Clause& c) {
             return c.size == 4 && c.lbd == 3 && c.begin[0] == 1 && c.begin[1] == 2 && c.begin[2] == 3 && c.begin[3] == 4;
         };
         int newSize = reducer.reduce(reductor);
         copiedBuf.resize(newSize);
 
-        BufferReader reader(copiedBuf.data(), copiedBuf.size(), setup.maxEffectiveClauseLength, setup.slotsForSumOfLengthAndLbd);
+        BufferReader reader(copiedBuf.data(), copiedBuf.size(), setup.maxEffectiveClauseLength);
         int nbClauses = 0;
         while (reader.getNextIncomingClause().begin != nullptr) {
             nbClauses++;
@@ -246,14 +229,14 @@ void testReduce() {
     }
     {
         auto copiedBuf = buf;
-        BufferReducer reducer(copiedBuf.data(), copiedBuf.size(), setup.maxEffectiveClauseLength, setup.slotsForSumOfLengthAndLbd);
+        BufferReducer reducer(copiedBuf.data(), copiedBuf.size(), setup.maxEffectiveClauseLength);
         auto reductor = [&](const Mallob::Clause& c) {
             return c.size >= 4;
         };
         int newSize = reducer.reduce(reductor);
         copiedBuf.resize(newSize);
 
-        BufferReader reader(copiedBuf.data(), copiedBuf.size(), setup.maxEffectiveClauseLength, setup.slotsForSumOfLengthAndLbd);
+        BufferReader reader(copiedBuf.data(), copiedBuf.size(), setup.maxEffectiveClauseLength);
         int nbClauses = 0;
         while (reader.getNextIncomingClause().begin != nullptr) {
             nbClauses++;
@@ -274,7 +257,6 @@ int main() {
     Process::init(0);
     ProcessWideThreadPool::init(1);
 
-    testSumBucketLabel();
     testMinimal();
     testMerge();
     testReduce();

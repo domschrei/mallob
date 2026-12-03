@@ -73,7 +73,7 @@ void testImport() {
     // Write sorted clauses into flat buffer
     // and filter the (pretended) self-produced clauses
     // for each solver
-    BufferBuilder builder(setup.anticipatedLitsToImportPerCycle, setup.strictMaxLitsPerClause, false);
+    BufferBuilder builder(setup.anticipatedLitsToImportPerCycle, setup.strictMaxLitsPerClause);
     int nbSolvers = 4;
     std::vector<std::vector<bool>> filters(nbSolvers);
     for (auto& clause : clauses) {
@@ -93,7 +93,7 @@ void testImport() {
         std::set<Mallob::Clause> admittedClauses;
         // Verify output of buffer reader with respective filter set
         {
-            BufferReader reader(flatBuffer.data(), flatBuffer.size(), setup.strictMaxLitsPerClause, false);
+            BufferReader reader(flatBuffer.data(), flatBuffer.size(), setup.strictMaxLitsPerClause);
             reader.setFilterBitset(filters[solverId]);
             auto clause = reader.getNextIncomingClause();
             while (clause.begin != nullptr) {
@@ -107,7 +107,7 @@ void testImport() {
         }
         // Import
         {
-            BufferReader reader(flatBuffer.data(), flatBuffer.size(), setup.strictMaxLitsPerClause, false);
+            BufferReader reader(flatBuffer.data(), flatBuffer.size(), setup.strictMaxLitsPerClause);
             reader.setFilterBitset(filters[solverId]);
             importBuffer.performImport(reader);
             LOG(V2_INFO, "import buffer now has size %i\n", importBuffer.size());

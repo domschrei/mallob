@@ -68,7 +68,6 @@ SharingManager::SharingManager(
 			setup.maxEffectiveClauseLength = _params.strictClauseLengthLimit()+ClauseMetadata::numInts();
 			setup.maxLbdPartitionedSize = _params.maxLbdPartitioningSize();
 			setup.numLiterals = _params.exportVolumePerThread()*_solvers.size()*_params.numExportChunks();
-			setup.slotsForSumOfLengthAndLbd = _params.groupClausesByLengthLbdSum();
 			setup.resetLbdAtExport = resetLbdAtExport;
 			return new AdaptiveClauseStore(setup);
 		}
@@ -305,7 +304,7 @@ std::vector<int> SharingManager::prepareSharing(int totalLiteralLimit, int& outS
 		// 1. Create reader for shared clause buffer
 		auto size = buffer.size();
 		BufferReader reader(buffer.data(), size,
-			_params.strictClauseLengthLimit()+ClauseMetadata::numInts(), false);
+			_params.strictClauseLengthLimit()+ClauseMetadata::numInts());
 		// 2. Scramble clauses within each clause length w.r.t. LBD scores
 		ClauseBufferLbdScrambler scrambler(_params, reader);
 		auto modifiedClauseBuffer = scrambler.scrambleLbdScores();

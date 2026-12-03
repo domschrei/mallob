@@ -18,13 +18,13 @@
 #include "app/sat/sharing/store/generic_clause_store.hpp"
 #include "robin_hash.h"
 
-BufferMerger::BufferMerger(int sizeLimit, int maxEffClauseLength, int maxFreeEffClauseLength, bool slotsForSumOfLengthAndLbd, bool useChecksum) :
+BufferMerger::BufferMerger(int sizeLimit, int maxEffClauseLength, int maxFreeEffClauseLength, bool useChecksum) :
     _size_limit(sizeLimit), _max_eff_clause_length(maxEffClauseLength), _max_free_eff_clause_length(maxFreeEffClauseLength),
-    _slots_for_sum_of_length_and_lbd(slotsForSumOfLengthAndLbd), _use_checksum(useChecksum) {}
+    _use_checksum(useChecksum) {}
 
-BufferMerger::BufferMerger(StaticClauseStore<false>* mergeStore, int sizeLimit, int maxEffClauseLength, bool slotsForSumOfLengthAndLbd, bool useChecksum) :
+BufferMerger::BufferMerger(StaticClauseStore<false>* mergeStore, int sizeLimit, int maxEffClauseLength, bool useChecksum) :
     _size_limit(sizeLimit), _max_eff_clause_length(maxEffClauseLength),
-    _slots_for_sum_of_length_and_lbd(slotsForSumOfLengthAndLbd), _use_checksum(useChecksum), _merge_store(mergeStore) {}
+    _use_checksum(useChecksum), _merge_store(mergeStore) {}
 
 void BufferMerger::add(BufferReader&& reader) {_readers.push_back(std::move(reader));}
 
@@ -97,9 +97,7 @@ std::vector<int> BufferMerger::mergePriorityBased(const Parameters& params, std:
 
 std::vector<int> BufferMerger::merge(std::vector<int>* excessClauses, SplitMix64Rng* rng) {
     
-    std::unique_ptr<AbstractClauseThreewayComparator> threewayCompare {_slots_for_sum_of_length_and_lbd ?
-        (AbstractClauseThreewayComparator*) new LengthLbdSumClauseThreewayComparator(_max_eff_clause_length+2) :
-        (AbstractClauseThreewayComparator*) new LexicographicClauseThreewayComparator()};
+    std::unique_ptr<AbstractClauseThreewayComparator> threewayCompare {new LexicographicClauseThreewayComparator()};
     ClauseComparator compare(threewayCompare.get());
     InputClauseComparator inputCompare(threewayCompare.get());
 
@@ -126,11 +124,11 @@ std::vector<int> BufferMerger::merge(std::vector<int>* excessClauses, SplitMix64
     }
 
     // Setup builders for main buffer and excess clauses buffer
-    BufferBuilder mainBuilder(_size_limit, _max_eff_clause_length, _slots_for_sum_of_length_and_lbd);
+    BufferBuilder mainBuilder(_size_limit, _max_eff_clause_length);
     mainBuilder.setFreeClauseLengthLimit(_max_free_eff_clause_length - ClauseMetadata::numInts());
     std::unique_ptr<BufferBuilder> excessBuilder;
     if (excessClauses) {
-        excessBuilder.reset(new BufferBuilder(INT32_MAX, _max_eff_clause_length, _slots_for_sum_of_length_and_lbd));
+        excessBuilder.reset(new BufferBuilder(INT32_MAX, _max_eff_clause_length));
     }
     BufferBuilder* currentBuilder = &mainBuilder;
     int excessFirstCounterPosition = -1;

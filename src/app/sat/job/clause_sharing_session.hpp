@@ -292,13 +292,13 @@ private:
         const int maxFreeEffectiveClsLen = _params.freeClauseLengthLimit()+ClauseMetadata::numInts();
         initMergeClauseStore();
         if (_priority_based_buffer_merging /*initialized by initMergeClauseStore()!*/) {
-            auto merger = BufferMerger(_merge_store.get(), buflim, maxEffectiveClsLen, maxFreeEffectiveClsLen, false);
+            auto merger = BufferMerger(_merge_store.get(), buflim, maxEffectiveClsLen);
             for (auto& elem : elems) {
                 merger.add(_merge_store->getBufferReader(elem.data(), elem.size()));
             }
             merged = merger.mergePriorityBased(_params, _excess_clauses_from_merge, _rng);
         } else {
-            auto merger = BufferMerger(buflim, maxEffectiveClsLen, maxFreeEffectiveClsLen, false);
+            auto merger = BufferMerger(buflim, maxEffectiveClsLen, maxFreeEffectiveClsLen);
             for (auto& elem : elems) {
                 merger.add(_merge_store->getBufferReader(elem.data(), elem.size()));
             }

@@ -67,7 +67,7 @@ public:
             ExportMode mode = ANY, bool sortClauses = true,
             std::function<void(int*)> clauseDataConverter = [](int*){}) override {
 
-        BufferBuilder builder(limit, _max_eff_clause_length, false);
+        BufferBuilder builder(limit, _max_eff_clause_length);
 
         // lock clause adding
         addClauseLock.lock();
@@ -120,7 +120,7 @@ public:
 
     std::vector<int> readBuffer() override {
 
-        BufferBuilder builder(INT_MAX, _max_eff_clause_length, false);
+        BufferBuilder builder(INT_MAX, _max_eff_clause_length);
 
         // lock clause adding
         addClauseLock.lock();
@@ -159,11 +159,11 @@ public:
     }
 
     BufferReader getBufferReader(int* data, size_t buflen, bool useChecksums = false) const override {
-        return BufferReader(data, buflen, _max_eff_clause_length, false, useChecksums);
+        return BufferReader(data, buflen, _max_eff_clause_length, useChecksums);
     }
 
     BufferBuilder getBufferBuilder(int limit) const override {
-        return BufferBuilder(limit, _max_eff_clause_length, false);
+        return BufferBuilder(limit, _max_eff_clause_length);
     }
 
     ~StaticClauseStoreByLbd() {

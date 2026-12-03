@@ -138,7 +138,7 @@ public:
     }
 
     void forwardAsyncRedundantClauses(std::vector<int>& clauseBuf) override {
-        BufferReader reader(clauseBuf.data(), clauseBuf.size(), 255, false);
+        BufferReader reader(clauseBuf.data(), clauseBuf.size(), 255);
         _solver->addLearnedClauses(reader, 0);
     }
 
