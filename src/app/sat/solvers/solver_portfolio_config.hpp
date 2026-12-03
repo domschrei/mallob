@@ -9,7 +9,7 @@
 // {
 //   "rules": [
 //     {
-//       "backend": <"Kissat" | "CaDiCaL" | "Lingeling">,
+//       "backend": <"Kissat" | "CaDiCaL" | "Lingeling" | "TaSSAT">,
 //       "selector": <selector>,
 //       "settings": [ 
 //         {"type": "set", "key": "some-option", "value": "value"}, 

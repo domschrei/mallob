@@ -19,7 +19,7 @@ if [ "x$MALLOB_MINIMAL" == "x1" ]; then
     done
     # disable all other kinds of libraries, dependencies and add-ons (except for Kissat)
     frontopts="${frontopts}-DMALLOB_BUILD_{IMPCHECK,CHECKER,CHAINCHECK}=0 \
-    -DMALLOB_USE_{ASAN,JEMALLOC,MINISAT,CADICAL,LINGELING,RUSTSAT,MAXPRE,SATSUMA}=0"
+    -DMALLOB_USE_{ASAN,JEMALLOC,MINISAT,CADICAL,LINGELING,TASSAT,RUSTSAT,MAXPRE,SATSUMA}=0"
 fi
 
 cd "$builddir"

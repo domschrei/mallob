@@ -96,6 +96,7 @@ The first stage of configuration is that Mallob allows to customize the sequence
 ... -satsolver='c' # CaDiCaL only.
 ... -satsolver='kcl' # Kissat, CaDiCaL, Lingeling, Kissat, CaDiCaL, Lingeling, Kissat, ...
 ... -satsolver='k_' # Search-only (_) Kissat, i.e., no pre-/inprocessing
+... -satsolver='kkkt' # Three Kissats, then one TaSSAT (stochastic local search, only finds satisfying assignments), repeat
 ... -satsolver='k(c_)*' # One Kissat, then search-only (_) CaDiCaL. Always put brackets around the argument of '*'!
 ... -satsolver='kCLCLcl' # Capital letters indicate using truly incremental SAT solving for incremental jobs
 ... -satsolver='l+(c!){37}' # One Lingeling configured for satisfiable instances (+), then 37 proof-producing (!) CaDiCaLs, repeat
@@ -124,7 +125,7 @@ Here is the **general structure** of such a JSON:
 {
   "rules": [
     {
-      "backend": <"Kissat" | "CaDiCaL" | "Lingeling">,
+      "backend": <"Kissat" | "CaDiCaL" | "Lingeling" | "TaSSAT">,
       "selector": <selector>,
       "settings": [ 
         {"type": "set", "key": "some-option", "value": "value"}, 

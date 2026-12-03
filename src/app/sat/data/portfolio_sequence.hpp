@@ -14,6 +14,7 @@ struct PortfolioSequence {
         GLUCOSE = 'g',
         MERGESAT = 'm',
         MINISAT = 'n',
+        TASSAT = 't',
         PREPROCESSOR = 'p',
     };
     enum Flavour {
@@ -94,6 +95,9 @@ private:
                 break;
             case 'n':
                 next.baseSolver = MINISAT;
+                break;
+            case 't':
+                next.baseSolver = TASSAT;
                 break;
             case 'p':
                 next.baseSolver = PREPROCESSOR;

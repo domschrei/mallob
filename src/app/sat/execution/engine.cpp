@@ -23,6 +23,9 @@
 #if MALLOB_USE_KISSAT
 #include "../solvers/kissat.hpp"
 #endif
+#if MALLOB_USE_TASSAT
+#include "../solvers/tassat.hpp"
+#endif
 #include "app/sat/data/clause_histogram.hpp"
 #include "app/sat/data/definitions.hpp"
 #include "app/sat/data/sharing_statistics.hpp"
@@ -166,6 +169,7 @@ SatEngine::SatEngine(const Parameters& params, const SatProcessConfig& config, L
 	int numMrg = 0;
 	int numMini = 0;
 	int numKis = 0;
+	int numTas = 0;
 	int numPre = 0;
 
 	// Add solvers from full cycles on previous ranks
@@ -184,6 +188,7 @@ SatEngine::SatEngine(const Parameters& params, const SatProcessConfig& config, L
 		case PortfolioSequence::MERGESAT: solverToAdd = &numMrg; break;
 		case PortfolioSequence::MINISAT: solverToAdd = &numMini; break;
 		case PortfolioSequence::KISSAT: solverToAdd = &numKis; break;
+		case PortfolioSequence::TASSAT: solverToAdd = &numTas; break;
 		case PortfolioSequence::PREPROCESSOR: solverToAdd = &numPre; break;
 		}
 		*solverToAdd += numFullCycles + (i < begunCyclePos);
@@ -267,6 +272,7 @@ SatEngine::SatEngine(const Parameters& params, const SatProcessConfig& config, L
 			case PortfolioSequence::MINISAT: setup.diversificationIndex = numMini++; break;
 			case PortfolioSequence::GLUCOSE: setup.diversificationIndex = numGlu++; break;
 			case PortfolioSequence::KISSAT: setup.diversificationIndex = numKis++; break;
+			case PortfolioSequence::TASSAT: setup.diversificationIndex = numTas++; break;
 			case PortfolioSequence::PREPROCESSOR: setup.diversificationIndex = numPre++; break;
 			}
 			setup.diversificationIndex += divOffsetCycle;
@@ -329,6 +335,13 @@ std::shared_ptr<PortfolioSolverInterface> SatEngine::createSolver(const SolverSe
 			setup.solverType == 'p' ? "-pre": "",
 			setup.diversificationIndex);
 		solver.reset(new Kissat(setup));
+		break;
+#endif
+#if MALLOB_USE_TASSAT
+	case 't':
+		// TaSSAT (stochastic local search, non-incremental)
+		LOGGER(_logger, V4_VVER, "S%i : TaSSAT-%i\n", setup.globalId, setup.diversificationIndex);
+		solver.reset(new TaSSAT(setup));
 		break;
 #endif
 #ifdef MALLOB_USE_MERGESAT

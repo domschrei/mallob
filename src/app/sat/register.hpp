@@ -33,6 +33,9 @@ void register_mallob_app_sat() {
 #if MALLOB_USE_CADICAL
     entry.copyrightInformation += "c Featuring CaDiCaL by Armin Biere, Mathias Fleury, Katalin Fazekas, Florian Pollitt, Tobias Faller, and Nils Froleyks\n";
 #endif
+#if MALLOB_USE_TASSAT
+    entry.copyrightInformation += "c Featuring TaSSAT by Md Solimul Chowdhury, Cayden Codel, and Marijn Heule (based on YalSAT by Armin Biere)\n";
+#endif
 #if MALLOB_USE_MINISAT
     entry.copyrightInformation += "c Featuring Minisat by Niklas Een and Niklas Sörensson\n";
 #endif

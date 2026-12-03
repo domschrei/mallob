@@ -24,8 +24,9 @@ SolverBackendType parseSolverBackendType(const std::string& name) {
     if (name == "Kissat") return SolverBackendType::KISSAT;
     if (name == "CaDiCaL") return SolverBackendType::CADICAL;
     if (name == "Lingeling") return SolverBackendType::LINGELING;
+    if (name == "TaSSAT") return SolverBackendType::TASSAT;
     throw std::runtime_error("Unknown solver backend '" + name +
-                              "' (expected one of: Kissat, CaDiCaL, Lingeling)");
+                              "' (expected one of: Kissat, CaDiCaL, Lingeling, TaSSAT)");
 }
 
 std::string toString(SolverBackendType backend) {
@@ -33,6 +34,7 @@ std::string toString(SolverBackendType backend) {
         case SolverBackendType::KISSAT: return "Kissat";
         case SolverBackendType::CADICAL: return "CaDiCaL";
         case SolverBackendType::LINGELING: return "Lingeling";
+        case SolverBackendType::TASSAT: return "TaSSAT";
         default:
             throw std::runtime_error("Unsupported solver backend type for solver override config");
     }

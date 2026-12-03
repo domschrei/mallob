@@ -36,6 +36,9 @@ endif()
 if(NOT MALLOB_USE_KISSAT EQUAL 0)
     add_lib_dep("kissat" lib/kissat build/ kissat "src/app/sat/solvers/kissat.cpp")
 endif()
+if(NOT MALLOB_USE_TASSAT EQUAL 0)
+    add_lib_dep("tassat" lib/tassat ./ tassat "src/app/sat/solvers/tassat.cpp")
+endif()
 
 
 # ImpCheck binaries for real-time proof checking.
@@ -109,3 +112,6 @@ new_test(sat_reader "${BASE_INCLUDES}" mallob_corepluscomm)
 new_test(job_description "${BASE_INCLUDES}" mallob_corepluscomm)
 new_test(distributed_file_merger "${BASE_INCLUDES}" mallob_corepluscomm)
 new_test(solver_portfolio_config "${BASE_INCLUDES}" mallob_sat_subproc)
+if(NOT MALLOB_USE_TASSAT EQUAL 0)
+    new_test(tassat "${BASE_INCLUDES}" mallob_sat_subproc)
+endif()
