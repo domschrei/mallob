@@ -71,6 +71,13 @@ void register_mallob_app_sat() {
                 "and on-the-fly checking at the same time.\n"
             });
         }
+        if (params.onTheFlyChecking() && !params.onTheFlyCheckIncremental() && params.onTheFlyCheckModel()) {
+            vec.push_back({
+                &params.onTheFlyCheckModel,
+                "[ERROR] Checking models is currently unsupported for the non-incremental, "
+                "CakeML-based implementation of real-time checking (-otfci=0).\n"
+            });
+        }
 
         return vec.empty(); // all good?
     };
