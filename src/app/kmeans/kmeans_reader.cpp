@@ -44,15 +44,15 @@ bool KMeansReader::read(const std::string &filename, JobDescription &desc) {
 
     int skipCols = columnsInFile - dimension;  // dont read the last few columns
 
-    desc.addPermanentData(countClusters);
-    desc.addPermanentData(dimension);
-    desc.addPermanentData(pointsCount);
+    desc.addData(countClusters);
+    desc.addData(dimension);
+    desc.addData(pointsCount);
     //LOG(V5_DEBG, "                          countClusters: %i dimension %i pointsCount: %i columnsInFile: %i skipCols:%i\n", countClusters, dimension, pointsCount, columnsInFile, skipCols);
     float num = 0.0;
     for (int point = 0; point < pointsCount; ++point) {
         for (int entry = 0; entry < dimension; ++entry) {
             ifile >> num;
-            desc.addPermanentData(num);
+            desc.addData(num);
             //if (point < 10) {
             //    LOG(V5_DEBG, "                          num: %f\n", num);
             //}

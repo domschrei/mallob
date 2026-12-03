@@ -95,7 +95,7 @@ class KMeansJob : public Job {
                 _internal_result.setSolutionToSerialize((int*)(solution.data()), solution.size());
                 _finished_job = true;
                 LOG(V5_DEBG, "%s : solution cluster centers: \n%s\n", toStr(), dataToString(_cluster_centers).c_str());
-                return std::move(std::vector<int>(_all_red_elem_size, 0));
+                return std::vector<int>(_all_red_elem_size, 0);
 
             } else {
                 if (_is_root && _iterations_done == 1) {
