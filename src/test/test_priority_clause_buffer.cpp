@@ -88,6 +88,22 @@ void testBasic() {
         assert(nbExportedCls == 4);
         assert(acs.checkTotalLiterals());
         assert(acs.getCurrentlyUsedLiterals() == 0);
+
+        // The store was full at the last export. Therefore, until the next export,
+        // it only admits clauses up to the length at which most literals were found.
+        c = generateClause(10, 10);
+        assert(!acs.addClause(c));
+        free(c.begin);
+        // An export from the (now empty) store lifts this restriction again,
+        // which is relied upon in the next repetition.
+        acs.exportBuffer(999, nbExportedCls, nbExportedLits);
+        assert(nbExportedCls == 0);
+        c = generateClause(10, 10);
+        assert(acs.addClause(c));
+        free(c.begin);
+        acs.exportBuffer(999, nbExportedCls, nbExportedLits);
+        assert(nbExportedCls == 1);
+        assert(acs.getCurrentlyUsedLiterals() == 0);
     }
 }
 

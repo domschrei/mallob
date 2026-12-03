@@ -20,7 +20,7 @@ void test() {
         "max .12+-.34",          
         "max !12*7+3",          
         "max .12*7^3",          
-        "max (#12*7)^3",       
+        "max (.12*7)^3",       
         "max (3/4)%-(.34+.35)",
         "inv 1 < 2",
         "inv 3*.76+.77/4 >= !45+!46+!47",
@@ -42,7 +42,7 @@ void test() {
     }
 
     std::string longRule = "min ";
-    for (size_t i = 1; i <= 100'000; i++) longRule += "3*#" + std::to_string(i) + " + ";
+    for (size_t i = 1; i <= 100'000; i++) longRule += "3*." + std::to_string(i) + " + ";
     longRule = longRule.substr(0, longRule.size()-2);
 
     LOG(V2_INFO, "begin parse long theory\n");
@@ -59,6 +59,8 @@ void test() {
     } eval;
     long val = theory.getRuleset()[0].term1.evaluate(eval);
     LOG(V2_INFO, "value = %ld\n", val);
+    // every third of the 100'000 literals evaluates to 1, each with coefficient 3
+    assert(val == 3 * (100'000 / 3));
 
     LOG(V2_INFO, "  - string: size %lu\n", theory.getRuleset()[0].toStr().size());
     auto packed = theory.serialize();

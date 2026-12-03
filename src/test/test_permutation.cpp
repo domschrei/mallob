@@ -82,6 +82,8 @@ void testBestOutgoingEdges() {
             level++;
         }
         LOG(V2_INFO, "root=%i : %i visited\n", root, visited);
+        // Following the best outgoing edges towards the root must lead every rank to the root
+        assert(visited == n || log_return_false("[ERROR] root=%i: only %i/%i ranks visited\n", root, visited, n));
 
         /*
         for (const auto& [src, dests] : graph) {

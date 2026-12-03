@@ -472,6 +472,7 @@ void testSparsePrefixSum() {
     });
 
     while (!Terminator::isTerminating() || q.hasOpenSends()) {
+        Timer::cacheElapsedSeconds(); // as done in Mallob's main loop
         {
             auto lock = mtx.getLock();
             q.advance();
@@ -514,11 +515,12 @@ void testDifferentialSparsePrefixSum() {
     float time = Timer::elapsedSeconds();
 
     while (!Terminator::isTerminating() || q.hasOpenSends()) {
-        
+
+        Timer::cacheElapsedSeconds(); // as done in Mallob's main loop
         q.advance();
         allRed.advanceSparseOperations();
 
-        if (Timer::elapsedSeconds() - time >= rank+1) {
+        if (Timer::elapsedSeconds() - time >= 0.25 * (rank+1)) { // staggered contributions
             allRed.contributeToSparsePrefixSum(1, ReduceableInt{2*rank});
             time = 99999999;
         }

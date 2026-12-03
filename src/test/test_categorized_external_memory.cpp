@@ -1,6 +1,8 @@
 
 #include <assert.h>
 #include <stddef.h>
+#include <cstdio>
+#include <string>
 #include <ostream>
 #include <vector>
 
@@ -9,9 +11,11 @@
 #include "util/random.hpp"
 #include "util/logger.hpp"
 
+const std::string filename = "_test_categorized_external_memory.bin";
+
 void testBasic() {
     auto blocksize = 4096;
-    CategorizedExternalMemory<long> ext("test.bin", blocksize);
+    CategorizedExternalMemory<long> ext(filename, blocksize);
     
     ext.add(0, 1L);
     ext.add(0, 2L);
@@ -62,7 +66,7 @@ void testPerformance() {
     
     {
         auto blocksize = 4096;
-        CategorizedExternalMemory<int> ext("test.bin", blocksize);
+        CategorizedExternalMemory<int> ext(filename, blocksize);
 
         auto t = Timer::elapsedSeconds();
 
@@ -85,24 +89,13 @@ void testPerformance() {
         }
         LOG(V2_INFO, "ExternalMemory: flushed within %.3fs\n", t);
     }
-
-    {
-        std::ofstream output("test.bin", std::ios::binary);
-        auto t = Timer::elapsedSeconds();
-        for (int i = 0; i < 1024*1024; i++) {
-            int n = i+1;
-            output.write((const char*) (&n), sizeof(int));
-        }
-        t = Timer::elapsedSeconds()-t;
-        LOG(V2_INFO, "std::ofstream: inserted within %.3fs\n", t);
-    }
 }
 
 void testBuckets() {
     Random::init(1, 1);
 
     auto blocksize = 4096;
-    CategorizedExternalMemory<int> ext("test.bin", blocksize);
+    CategorizedExternalMemory<int> ext(filename, blocksize);
 
     for (size_t i = 0; i < 1024*1024; i++) {
         int elem = (int) (1024*1024*Random::rand()) + 1;
@@ -135,4 +128,5 @@ int main() {
     testBasic();
     testPerformance();
     testBuckets();
+    remove(filename.c_str());
 }

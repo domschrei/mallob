@@ -1,76 +1,132 @@
-// Small sanity-check / usage demo for SolverPortfolioConfig.
-// Initial version generated via Claude Sonnet 5 (Medium), 2026-08-12
+
+#include <assert.h>
+#include <cstdio>
+#include <fstream>
+#include <map>
+#include <string>
+#include <variant>
 
 #include "app/sat/data/portfolio_sequence.hpp"
 #include "app/sat/solvers/solver_portfolio_config.hpp"
+#include "util/logger.hpp"
 #include "util/sys/timer.hpp"
-#include <iostream>
-#include <variant>
 
-static void printSettings(const SolverPortfolioConfig& config, SolverBackendType backend, int index) {
-    std::cout << toString(backend) << "[" << index << "] -> {";
-    bool first = true;
-    for (const auto& setting : config.getConfigurationSettings(
-                backend, PortfolioSequence::DEFAULT, index)) {
-        if (!first) std::cout << ", ";
-        first = false;
-        if (setting.type == Setting::SET) std::cout << "SET: ";
-        if (setting.type == Setting::ADD) std::cout << "ADD: ";
-        if (setting.type == Setting::CONFIGURE) std::cout << "CONF: ";
-        std::cout << setting.key << "=";
-        std::visit([](const auto& v) { std::cout << v; }, setting.val);
+const char* CONFIG = R"({
+  "rules": [
+    {
+      "backend": "Kissat",
+      "selector": { "type": "true" },
+      "settings": [
+        {"type": "set", "key": "restartint", "value": 100},
+        {"type": "set", "key": "sweep", "value": 1}
+      ]
+    },
+    {
+      "backend": "Kissat",
+      "selector": { "type": "range", "from": 0, "to": 3 },
+      "settings": [
+        {"type": "set", "key": "restartint", "value": 50}
+      ]
+    },
+    {
+      "backend": "CaDiCaL",
+      "selector": { "type": "scatter", "start": 1, "step": 2 },
+      "settings": [
+        {"type": "set", "key": "walk", "value": 1},
+        {"type": "set", "key": "elim", "value": 0}
+      ]
+    },
+    {
+      "backend": "Lingeling",
+      "selector": {
+        "type": "and",
+        "selectors": [
+          { "type": "scatter", "start": 0, "step": 3 },
+          { "type": "not", "selector": { "type": "range", "from": 0, "to": 2 } }
+        ]
+      },
+      "settings": [
+        {"type": "set", "key": "plain", "value": 1}
+      ]
+    },
+    {
+      "backend": "Kissat",
+      "selector": {
+        "type": "or",
+        "selectors": [
+          { "type": "range", "from": 5, "to": 5 },
+          { "type": "scatter", "start": 10, "step": 4 }
+        ]
+      },
+      "settings": [
+        {"type": "configure", "key": "configure", "value": "plain" }
+      ]
     }
-    std::cout << "}\n";
-}
+  ]
+})";
 
-static void checkTiming() {
-    auto t = Timer::elapsedSeconds();
-    SolverPortfolioConfig config;
-    try {
-        config.parseFromDirsAndFiles("config/sat/base/,config/sat/", "");
-    } catch (const std::exception& e) {
-        std::cerr << "Failed to parse configuration: " << e.what() << "\n";
-        return;
+// Applies the returned settings in order (later ones overwrite earlier ones)
+// and returns the resulting key-value map, with values rendered as strings.
+std::map<std::string, std::string> getEffectiveSettings(const SolverPortfolioConfig& config,
+        SolverBackendType backend, int index) {
+    std::map<std::string, std::string> result;
+    for (const auto& setting : config.getConfigurationSettings(backend, PortfolioSequence::DEFAULT, index)) {
+        std::string val = std::visit([](const auto& v) {
+            if constexpr (std::is_same_v<std::decay_t<decltype(v)>, std::string>) return v;
+            else return std::to_string(v);
+        }, setting.val);
+        result[setting.key] = val;
     }
-    t = Timer::elapsedSeconds() - t;
-    std::cout << "Loaded " << config.ruleCount() << " rules within " << t << "s\n\n";
+    return result;
 }
 
 int main() {
     Timer::init();
+    Logger::init(0, V5_DEBG);
 
+    const std::string file = "_test_solver_portfolio_config.json";
+    {
+        std::ofstream ofs(file);
+        ofs << CONFIG;
+    }
     SolverPortfolioConfig config;
-    try {
-        config.parseFromJson({"config/sat/example.json"});
-    } catch (const std::exception& e) {
-        std::cerr << "Failed to parse configuration: " << e.what() << "\n";
-        return 1;
+    config.parseFromJson({file});
+    remove(file.c_str());
+    assert(config.ruleCount() == 5);
+
+    // Kissat: "true" rule for all, overridden by "range" rule for 0..3,
+    // "or" rule additionally applies to 5, 10, 14, ...
+    for (int i = 0; i <= 14; i++) {
+        auto s = getEffectiveSettings(config, SolverBackendType::KISSAT, i);
+        assert(s.at("sweep") == "1");
+        assert(s.at("restartint") == (i <= 3 ? "50" : "100"));
+        bool plain = i == 5 || (i >= 10 && (i-10) % 4 == 0);
+        assert(s.count("configure") == (plain ? 1 : 0));
+        if (plain) assert(s.at("configure") == "plain");
     }
 
-    std::cout << "Loaded " << config.ruleCount() << " rules\n\n";
-
-    // Kissat threads 0..6: rule 1 (TRUE) applies to all; rule 2 (range 0-3)
-    // overrides restartint for 0..3; rule 5 (OR) overrides 'phase' back to
-    // "original" for index 5.
-    for (int i = 0; i <= 6; ++i) {
-        printSettings(config, SolverBackendType::KISSAT, i);
-    }
-    std::cout << "\n";
-
-    // CaDiCaL threads 0..5: only odd indices (1,3,5,...) get the 'walk'/
-    // 'elimreleff' settings.
-    for (int i = 0; i <= 5; ++i) {
-        printSettings(config, SolverBackendType::CADICAL, i);
-    }
-    std::cout << "\n";
-
-    // Lingeling threads 0..8: indices that are multiples of 3 EXCEPT 0..2,
-    // i.e. 3, 6 get 'plain' (0 is excluded by the NOT range).
-    for (int i = 0; i <= 8; ++i) {
-        printSettings(config, SolverBackendType::LINGELING, i);
+    // CaDiCaL: only odd indices are configured
+    for (int i = 0; i <= 5; i++) {
+        auto s = getEffectiveSettings(config, SolverBackendType::CADICAL, i);
+        if (i % 2 == 1) {
+            assert(s.size() == 2);
+            assert(s.at("walk") == "1");
+            assert(s.at("elim") == "0");
+        } else assert(s.empty());
     }
 
-    checkTiming();
+    // Lingeling: multiples of 3, except for 0
+    for (int i = 0; i <= 9; i++) {
+        auto s = getEffectiveSettings(config, SolverBackendType::LINGELING, i);
+        assert(s.size() == ((i == 3 || i == 6 || i == 9) ? 1 : 0));
+    }
 
-    return 0;
+    // Backends without any rules
+    assert(getEffectiveSettings(config, SolverBackendType::MINISAT, 0).empty());
+
+    // The configuration files shipped with Mallob must parse successfully.
+    SolverPortfolioConfig shipped;
+    shipped.parseFromDirsAndFiles("config/sat/base/,config/sat/", "");
+    LOG(V2_INFO, "Parsed %lu rules from config/sat/\n", shipped.ruleCount());
+    assert(shipped.ruleCount() > 0);
 }

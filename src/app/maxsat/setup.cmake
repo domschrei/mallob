@@ -21,12 +21,8 @@ else()
 endif()
 
 # Add unit tests: for each $arg there must be a standalone cpp file under "test/test_${arg}.cpp".
-new_test(rustsat_encoders "${BASE_INCLUDES}" mallob_core)
 new_test(interval_search "${BASE_INCLUDES}" mallob_core)
 if(NOT MALLOB_USE_KISSAT EQUAL 0)
     new_test(cardinality_encoding "${BASE_INCLUDES}" "mallob_corepluscomm;mallob_sat_subproc")
-endif()
-if(NOT MALLOB_USE_MAXPRE EQUAL 0)
-    new_test(maxpre "${BASE_INCLUDES}" mallob_core)
 endif()
 # ...

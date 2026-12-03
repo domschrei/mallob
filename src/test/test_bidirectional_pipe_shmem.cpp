@@ -27,9 +27,13 @@ const char TAG_SEND_DATA = 's';
 
 using Config = BiDirectionalAnytimePipeShmem::ChannelConfig;
 
+// Unique per test process, so that concurrent or crashed earlier runs do not interfere
+const std::string shmemId = "edu.kit.iti.mallob.test.bidirpipe." + std::to_string(getpid());
+
 void testAnytimeChild(Config childOut, Config childIn) {
     {
-        char* shmem = (char*) SharedMemory::access("edu.kit.iti.mallob.test.bidirpipe", 2*bufSize);
+        char* shmem = (char*) SharedMemory::access(shmemId, 2*bufSize);
+        assert(shmem);
         childOut.data = shmem + bufSize;
         childIn.data = shmem;
         BiDirectionalAnytimePipeShmem pipe(childOut, childIn, false);
@@ -60,10 +64,11 @@ void testAnytimeChild(Config childOut, Config childIn) {
     ::exit(0);
 }
 
-void testAnytime(Config parentOut, Config parentIn, Config childOut, Config childIn) {
+void testAnytime(Config parentOut, Config parentIn, Config childOut, Config childIn, size_t dataLength) {
 
     pid_t pid;
-    char* shmem = (char*) SharedMemory::create("edu.kit.iti.mallob.test.bidirpipe", 2*bufSize);
+    char* shmem = (char*) SharedMemory::create(shmemId, 2*bufSize);
+    assert(shmem);
     {
         parentOut.data = shmem;
         parentIn.data = shmem + bufSize;
@@ -88,9 +93,6 @@ void testAnytime(Config parentOut, Config parentIn, Config childOut, Config chil
         assert(ignore.empty());
         LOG(V2_INFO, "[parent] handshake done\n");
 
-        // assuming 2^24 (≈ 16M) unit clauses with one literal and six ints worth of metadata each
-        // -> amounts to around 470MB of data
-        const size_t dataLength = 7 * (1<<24);
         std::vector<int> data(dataLength);
         for (size_t i = 0; i < data.size(); i++) data[i] = i;
         LOG(V2_INFO, "[parent] writing data (len %lu) ...\n", dataLength);
@@ -108,7 +110,7 @@ void testAnytime(Config parentOut, Config parentIn, Config childOut, Config chil
     }
 
     LOG(V2_INFO, "[parent] child exited\n");
-    SharedMemory::free("edu.kit.iti.mallob.test.bidirpipe", shmem, 2*bufSize);
+    SharedMemory::free(shmemId, shmem, 2*bufSize);
 }
 
 int main(int argc, char** argv) {
@@ -121,15 +123,13 @@ int main(int argc, char** argv) {
     ProcessWideThreadPool::init(4);
 
     Config parentOut {nullptr, bufSize};
-    for (bool parInConcurrent : {false, true}) {
-        Config parentIn {nullptr, bufSize};
-        for (bool chiOutConcurrent : {false, true}) {
-            Config childOut {nullptr, bufSize};
-            for (bool chiInConcurrent : {false, true}) {
-                Config childIn {nullptr, bufSize};
-                Timer::init();
-                testAnytime(parentOut, parentIn, childOut, childIn);
-            }
-        }
+    Config parentIn {nullptr, bufSize};
+    Config childOut {nullptr, bufSize};
+    Config childIn {nullptr, bufSize};
+    // Messages which fit into the buffer as well as messages which must be split
+    // into many chunks (here: ~112MB, far larger than the 256kB buffer)
+    for (size_t dataLength : {1UL, 1000UL, 7UL * (1<<22)}) {
+        LOG(V2_INFO, "*** data length %lu ***\n", dataLength);
+        testAnytime(parentOut, parentIn, childOut, childIn, dataLength);
     }
 }

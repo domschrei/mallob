@@ -13,7 +13,7 @@ void test() {
 
     LratLine line;
     {
-        std::ofstream ofs("test.lrat", std::ios_base::binary);
+        std::ofstream ofs("_test_lrat_utils.lrat", std::ios_base::binary);
         lrat_utils::WriteBuffer buf(ofs);
 
         line.id = 10;
@@ -33,7 +33,7 @@ void test() {
     }
     {
         LratLine readLine;
-        std::ifstream ifs("test.lrat", std::ios_base::binary);
+        std::ifstream ifs("_test_lrat_utils.lrat", std::ios_base::binary);
         BufferedFileReader bufread(ifs);
         lrat_utils::ReadBuffer buf(bufread);
         
@@ -61,7 +61,7 @@ void test() {
         LratLine noLine;
         assert(!lrat_utils::readLine(buf, noLine));
     }
-    remove("test.lrat");
+    remove("_test_lrat_utils.lrat");
 }
 
 int main() {

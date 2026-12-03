@@ -1,5 +1,8 @@
 
+#include <assert.h>
 #include <stdlib.h>
+#include <cstdio>
+#include <fstream>
 #include <vector>
 #include <functional>
 
@@ -21,6 +24,8 @@
 #include "util/merge_source_interface.hpp"
 #include "util/sys/process.hpp"
 #include "util/sys/thread_pool.hpp"
+#include "util/sys/buffered_io.hpp"
+#include "app/sat/proof/lrat_utils.hpp"
 
 template<typename T>
 class LambdaMergeSource : public MergeSourceInterface<T> {
@@ -36,10 +41,12 @@ public:
     }
 };
 
+const std::string outputFile = "_test_distributed_file_merger.lrat";
+const int maxLineCounter = 10000;
+
 void testMerge(int myRank) {
 
     int lineCounter = 0;
-    int maxLineCounter = 10000;
 
     Parameters params;
     JobDescription desc;
@@ -56,7 +63,7 @@ void testMerge(int myRank) {
             out = SerializedLratLine(line);
             return true;
         }
-    ), "final_output.txt");
+    ), outputFile);
     merger.setNumOriginalClauses(1);
 
     MyMpi::getMessageQueue().registerCallback(MSG_ADVANCE_DISTRIBUTED_FILE_MERGE, [&](MessageHandle& h) {
@@ -77,6 +84,32 @@ void testMerge(int myRank) {
     LOG(V2_INFO, "Done, exiting\n");
 }
 
+// Reads the merged proof at rank 0 and checks that it contains each produced line
+// exactly once, in increasing order of IDs, with unchanged content.
+void verifyOutput(int nbRanks) {
+    std::ifstream ifs(outputFile, std::ios_base::binary);
+    assert(ifs.good());
+    BufferedFileReader bufread(ifs);
+    lrat_utils::ReadBuffer buf(bufread);
+    LratLine line;
+    long nbAdditions = 0;
+    long lastId = 0;
+    while (lrat_utils::readLine(buf, line)) {
+        if (line.isDeletionStatement()) continue;
+        // ID = nbRanks*(maxLineCounter - counter + 1) + rank + 1, see testMerge()
+        assert(line.id > lastId || log_return_false("[ERROR] ID %ld after %ld\n", line.id, lastId));
+        lastId = line.id;
+        int rank = (line.id - 1) % nbRanks;
+        int counter = maxLineCounter + 1 - (line.id - 1) / nbRanks;
+        assert(line.literals.size() == 1 && line.literals[0] == counter);
+        assert(line.hints.size() == 1 && line.hints[0] == rank+1);
+        nbAdditions++;
+    }
+    LOG(V2_INFO, "%ld clause additions read, last ID %ld\n", nbAdditions, lastId);
+    assert(nbAdditions == (long) nbRanks * maxLineCounter);
+    remove(outputFile.c_str());
+}
+
 int main(int argc, char *argv[]) {
 
     MyMpi::init();
@@ -95,6 +128,8 @@ int main(int argc, char *argv[]) {
     ProcessWideThreadPool::init(4);
 
     testMerge(rank);
+    MPI_Barrier(MPI_COMM_WORLD);
+    if (rank == 0) verifyOutput(MyMpi::size(MPI_COMM_WORLD));
 
     MPI_Finalize();
 }

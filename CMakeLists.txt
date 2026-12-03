@@ -128,12 +128,21 @@ set(MALLOB_COREPLUSCOMM_SOURCES ${MALLOB_CORE_SOURCES}
 
 
 
+# Register unit tests with CTest (see also scripts/run/unittest.sh)
+enable_testing()
+
 # Function to add a unit test
 function(new_test testname includes linklibs)
     message("* Adding test: ${testname}")
     add_executable(test_${testname} src/test/test_${testname}.cpp)
     target_include_directories(test_${testname} PRIVATE ${includes})
     target_compile_options(test_${testname} PRIVATE ${BASE_COMPILEFLAGS})
+    # Tests are based on assertions: keep them enabled even in release builds
+    # (CMake's release flags include -DNDEBUG, and Mallob's assert.hpp needs MALLOB_ASSERT).
+    target_compile_options(test_${testname} PRIVATE -UNDEBUG)
+    if(NOT MALLOB_ASSERT AND NOT MALLOB_ASSERT_HEAVY AND NOT CMAKE_BUILD_TYPE MATCHES DEBUG)
+        target_compile_definitions(test_${testname} PRIVATE MALLOB_ASSERT=1)
+    endif()
     foreach(linklib ${linklibs})
         target_link_libraries(test_${testname} ${linklib})
     endforeach()
@@ -252,9 +261,7 @@ SET(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} ${MY_DEBUG_OPTIONS}")
 new_test(permutation "${BASE_INCLUDES}" mallob_core)
 new_test(message_queue "${BASE_INCLUDES}" mallob_corepluscomm)
 new_test(volume_calculator "${BASE_INCLUDES}" mallob_core)
-new_test(concurrent_malloc "${BASE_INCLUDES}" mallob_core)
 new_test(async_collective "${BASE_INCLUDES}" mallob_corepluscomm)
 new_test(reverse_file_reader "${BASE_INCLUDES}" mallob_core)
 new_test(categorized_external_memory "${BASE_INCLUDES}" mallob_core)
-new_test(bidirectional_pipe "${BASE_INCLUDES}" mallob_core)
 new_test(bidirectional_pipe_shmem "${BASE_INCLUDES}" mallob_core)

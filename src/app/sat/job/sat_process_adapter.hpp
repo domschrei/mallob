@@ -14,7 +14,6 @@
 #include "util/logger.hpp"
 #include "util/periodic_event.hpp"
 #include "util/robin_hood.hpp"
-#include "util/sys/bidirectional_anytime_pipe.hpp"
 #include "util/sys/bidirectional_anytime_pipe_shmem.hpp"
 #include "util/sys/threading.hpp"
 #include "util/params.hpp"
@@ -28,7 +27,6 @@
 
 class ForkedSatJob; // fwd
 class AnytimeSatClauseCommunicator;
-class BiDirectionalPipe;
 class Logger;
 struct SatSharedMemory;
 
