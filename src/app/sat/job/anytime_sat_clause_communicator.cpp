@@ -57,7 +57,7 @@ AnytimeSatClauseCommunicator::AnytimeSatClauseCommunicator(const Parameters& par
     ),
     _cross_job_clause_sharer(_job->getDescription().getGroupId() > 0 && _job->getJobTree().isRoot() ?
         new InterJobClauseSharer(_params, job->getDescription().getGroupId(), job->getContextId(), job->toStr()) : nullptr),
-    _sent_cert_unsat_ready_msg(!params.proofOutputFile.isSet() && !params.deterministicSolving()),
+    _sent_cert_unsat_ready_msg(!params.proofOutputFile.isSet()),
     _sub_incoming_crossshared_clauses(MSG_SEND_APP_DATA_TO_JOB_TREE_ROOT, [&](MessageHandle& h) {
         JobMessage msg = Serializable::get<JobMessage>(h.getRecvData());
         if (msg.jobId != _job->getId()) return;
@@ -102,7 +102,6 @@ void AnytimeSatClauseCommunicator::communicate() {
     if (_current_session) {
         _current_session->advanceSharing();
         if (_current_session->isDone()) {
-            _time_of_last_epoch_conclusion = Timer::elapsedSecondsCached();
             _cancelled_sessions.emplace_back(_current_session.release());
         }
     }
@@ -499,21 +498,15 @@ bool AnytimeSatClauseCommunicator::tryInitiateSharing() {
     auto time = Timer::elapsedSecondsCached();
     bool nextEpochDue = _params.appCommPeriod() > 0 &&
         time - _time_of_last_epoch_initiation >= _params.appCommPeriod();
-    if (_params.deterministicSolving()) {
-        nextEpochDue &= _time_of_last_epoch_conclusion == 0 ||
-            time - _time_of_last_epoch_conclusion >= _params.appCommPeriod();
-    }
     if (!nextEpochDue) return false;
 
     bool lastEpochDone = !_current_session;
     if (!lastEpochDone) {
-        if (!_params.deterministicSolving()) {
-            // Warn that a new epoch is over-due, but only once for each skipped epoch ...
-            int nbSkippedEpochs = (int) std::floor((time - _time_of_last_epoch_initiation) / _params.appCommPeriod()) - 1;
-            if (nbSkippedEpochs > _last_skipped_epochs_warning) {
-                LOG(V1_WARN, "[WARN] %s : Next epoch over-due -- %i periods skipped\n", _job->toStr(), nbSkippedEpochs);
-                _last_skipped_epochs_warning = nbSkippedEpochs;
-            }
+        // Warn that a new epoch is over-due, but only once for each skipped epoch ...
+        int nbSkippedEpochs = (int) std::floor((time - _time_of_last_epoch_initiation) / _params.appCommPeriod()) - 1;
+        if (nbSkippedEpochs > _last_skipped_epochs_warning) {
+            LOG(V1_WARN, "[WARN] %s : Next epoch over-due -- %i periods skipped\n", _job->toStr(), nbSkippedEpochs);
+            _last_skipped_epochs_warning = nbSkippedEpochs;
         }
         return false;
     }

@@ -110,14 +110,10 @@ SchedulingManager::SchedulingManager(Parameters& params, MPI_Comm& comm,
         [&](auto& h) {handleLeavingChild(h);});
     _subscriptions.emplace_back(MSG_NOTIFY_RESULT_OBSOLETE, 
         [&](auto& h) {handleObsoleteJobResult(h);});
-    _subscriptions.emplace_back(MSG_NOTIFY_VOLUME_UPDATE, 
-        [&](auto& h) {handleExplicitVolumeUpdate(h);});
     _subscriptions.emplace_back(MSG_OFFER_ADOPTION, 
         [&](auto& h) {handleAdoptionOffer(h);});
     _subscriptions.emplace_back(MSG_QUERY_JOB_RESULT, 
         [&](auto& h) {handleQueryForJobResult(h);});
-    _subscriptions.emplace_back(MSG_QUERY_VOLUME, 
-        [&](auto& h) {handleQueryForExplicitVolumeUpdate(h);});
     _subscriptions.emplace_back(MSG_REJECT_ONESHOT, 
         [&](auto& h) {handleRejectionOfDirectedRequest(h);});
     _subscriptions.emplace_back(MSG_REQUEST_NODE, 
@@ -601,46 +597,6 @@ void SchedulingManager::handleJobAfterArrivedJobDescription(int jobId, int sourc
         _desc_interface.queryNextRevisionIfNeeded(job, source);
 }
 
-void SchedulingManager::handleQueryForExplicitVolumeUpdate(MessageHandle& handle) {
-
-    IntVec payload = Serializable::get<IntVec>(handle.getRecvData());
-    int jobId = payload[0];
-
-    // Unknown job? -- ignore.
-    if (!has(jobId)) return;
-
-    Job& job = get(jobId);
-    int volume = job.getVolume();
-    
-    // Volume is unknown right now? Query parent recursively. 
-    // (Answer will flood back to the entire subtree)
-    if (job.getState() == ACTIVE && volume == 0) {
-        assert(!job.getJobTree().isRoot());
-        MyMpi::isendCopy(job.getJobTree().getParentNodeRank(), MSG_QUERY_VOLUME, handle.getRecvData());
-        return;
-    }
-
-    // Send response
-    IntVec response({jobId, volume, getGlobalBalancingEpoch()});
-    LOG_ADD_DEST(V4_VVER, "Answer #%i volume query with v=%i", handle.source, jobId, volume);
-    MyMpi::isend(handle.source, MSG_NOTIFY_VOLUME_UPDATE, response);
-}
-
-void SchedulingManager::handleExplicitVolumeUpdate(MessageHandle& handle) {
-
-    IntVec recv = Serializable::get<IntVec>(handle.getRecvData());
-    int jobId = recv[0];
-    int volume = recv[1];
-    int balancingEpoch = recv[2];
-    if (!has(jobId)) {
-        LOG(V1_WARN, "[WARN] Volume update for unknown #%i\n", jobId);
-        return;
-    }
-
-    // Update volume assignment in job instance (and its children)
-    updateVolume(jobId, volume, balancingEpoch, 0);
-}
-
 void SchedulingManager::handleLeavingChild(MessageHandle& handle) {
 
     // Retrieve job
@@ -938,26 +894,14 @@ void SchedulingManager::leaveJobTree(Job& job, bool notifyParent) {
 void SchedulingManager::initiateVolumeUpdate(Job& job) {
     
     int jobId = job.getId();
-    if (_params.explicitVolumeUpdates()) {
-        // Volume updates are propagated explicitly
-        if (job.getJobTree().isRoot()) {
-            // Root worker: update volume (to trigger growth if desired)
-            if (job.getVolume() > 1) updateVolume(jobId, job.getVolume(), getGlobalBalancingEpoch(), 0);
-        } else {
-            // Non-root worker: query parent for the volume of this job
-            IntVec payload({jobId});
-            MyMpi::isend(job.getJobTree().getParentNodeRank(), MSG_QUERY_VOLUME, payload);
-        }
-    } else {
-        // Volume updates are recognized by each job node independently
-        if (getGlobalBalancingEpoch() < job.getBalancingEpochOfLastCommitment()) {
-            // Balancing epoch which caused this job node is not present yet
-            return;
-        }
-        // Apply current volume
-        if (_balancer.hasVolume(jobId)) {
-            updateVolume(jobId, _balancer.getVolume(jobId), getGlobalBalancingEpoch(), 0);
-        }
+    // Volume updates are recognized by each job node independently
+    if (getGlobalBalancingEpoch() < job.getBalancingEpochOfLastCommitment()) {
+        // Balancing epoch which caused this job node is not present yet
+        return;
+    }
+    // Apply current volume
+    if (_balancer.hasVolume(jobId)) {
+        updateVolume(jobId, _balancer.getVolume(jobId), getGlobalBalancingEpoch(), 0);
     }
 }
 
@@ -1036,10 +980,7 @@ job.toStr(), volume, balancingEpoch, tree.getBalancingEpochOfLastRequests(), eve
 
 void SchedulingManager::propagateVolumeUpdate(Job& job, int volume, int balancingEpoch) {
 
-    // Prepare volume update to propagate down the job tree
-    int jobId = job.getId();
     auto& tree = job.getJobTree();
-    IntVec payload{jobId, volume, balancingEpoch};
 
     // Handle existing and potential children
     struct ChildPosition {bool has; int rank; int index; bool left;};
@@ -1049,10 +990,6 @@ void SchedulingManager::propagateVolumeUpdate(Job& job, int volume, int balancin
     };
     for (auto [has, index, rank, left] : children) {
         if (has) {
-            if (_params.explicitVolumeUpdates()) {
-                // Propagate volume update
-                MyMpi::isend(rank, MSG_NOTIFY_VOLUME_UPDATE, payload);
-            }
             if (_params.reactivationScheduling() && index >= volume) {
                 // Child leaves
                 tree.prune(rank, index);

@@ -18,7 +18,6 @@
 #include "app/sat/proof/lrat_connector.hpp"
 #include "cadical.hpp"
 #include "app/sat/proof/trusted/trusted_utils.hpp"
-#include "app/sat/solvers/solving_replay.hpp"
 #include "cadical/src/cadical.hpp"
 #include "cadical/src/onthefly_checking.hpp"
 #include "util/logger.hpp"
@@ -38,7 +37,7 @@
 
 Cadical::Cadical(const SolverSetup& setup)
 	: PortfolioSolverInterface(setup),
-	  solver(new CaDiCaL::Solver), terminator(*setup.logger, _replay), 
+	  solver(new CaDiCaL::Solver), terminator(*setup.logger), 
 	  learner(_setup), learnSource(_setup, [this]() {
 		  Mallob::Clause c;
 		  fetchLearnedClause(c, GenericClauseStore::ANY);
@@ -167,7 +166,6 @@ void Cadical::diversify(int seed) {
 	assert(okay);
 
 	seedSet = true;
-	setClauseSharing(getNumOriginalDiversifications());
 }
 
 void Cadical::addConfigurationSetting(Setting setting) {
@@ -256,15 +254,13 @@ SatResult Cadical::solve(size_t numAssumptions, const int* asmpt) {
 }
 
 void Cadical::setSolverInterrupt() {
-	if (_replay.getMode() == SolvingReplay::NONE)
-		solver->terminate(); // acknowledged faster / checked more frequently by CaDiCaL
+	solver->terminate(); // acknowledged faster / checked more frequently by CaDiCaL
 	terminator.setInterrupt();
 }
 
 void Cadical::unsetSolverInterrupt() {
 	terminator.unsetInterrupt();
-	if (_replay.getMode() == SolvingReplay::NONE)
-		solver->unset_terminate();
+	solver->unset_terminate();
 }
 
 std::vector<int> Cadical::getSolution() {

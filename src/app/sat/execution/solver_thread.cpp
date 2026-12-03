@@ -12,7 +12,6 @@
 #include "app/sat/data/revision_data.hpp"
 #include "app/sat/job/sat_constants.h"
 #include "solver_thread.hpp"
-#include "app/sat/solvers/solving_replay.hpp"
 #include "util/logger.hpp"
 #include "util/random.hpp"
 #include "util/string_utils.hpp"
@@ -182,14 +181,9 @@ void SolverThread::appendRevision(int revision, RevisionData data) {
             new SerializedFormulaParser(_logger, data.fLits, _solver.getSolverSetup().onTheFlyChecking
                 || _solver.getSolverSetup().trustedParserForced)
         );
-        if (_params.compressFormula()) {
-            _pending_formulae.back()->setCompressed();
-            LOGGER(_logger, V4_VVER, "Received compressed formula of size %i\n", data.fLits->size());
-        } else {
-            if (_solver.getSolverSetup().globalId == 0)
-                LOGGER(_logger, V4_VVER, "Received %i literals: %s\n", data.fLits->size(),
-                    StringUtils::getSummary(*data.fLits, 10).c_str());
-        }
+        if (_solver.getSolverSetup().globalId == 0)
+            LOGGER(_logger, V4_VVER, "Received %i literals: %s\n", data.fLits->size(),
+                StringUtils::getSummary(*data.fLits, 10).c_str());
         _latest_revision = revision;
         _latest_checksum = data.chksum;
         assert(_latest_revision+1 == (int)_pending_formulae.size() 
@@ -322,13 +316,6 @@ void SolverThread::runOnce() {
         res = performSolving ? _solver.solve(0, nullptr) : UNKNOWN;
     }
 
-    if (performSolving) {
-        if (_solver.getReplay().getMode() == SolvingReplay::RECORD)
-            _solver.getReplay().recordReturnFromSolve(res);
-        if (_solver.getReplay().getMode() == SolvingReplay::REPLAY)
-            res = SatResult(_solver.getReplay().replayReturnFromSolve(res));
-    }
-
     // Uninterrupt solver (if it was interrupted)
     {
         auto lock = _state_mutex.getLock();
@@ -426,7 +413,6 @@ void SolverThread::reportResult(int res, int revision, std::vector<int> solution
     LOGGER(_logger, V3_VERB, "found result %s for rev. %i\n", resultString, revision);
 
     _found_result_rev = revision;
-    _solver.setFoundResult();
     _state_mutex.unlock();
 }
 

@@ -352,7 +352,7 @@ void ForkedSatJob::appl_communicate() {
 }
 
 void ForkedSatJob::appl_communicate(int source, int mpiTag, JobMessage& msg) {
-    if (!_initialized && (_params.proofOutputFile.isSet() || _params.deterministicSolving())
+    if (!_initialized && _params.proofOutputFile.isSet()
             && msg.tag == MSG_INITIATE_CLAUSE_SHARING) {
         LOG(V2_INFO, "DEFER MSG <= [%i]\n", source);
         deferMessage(source, mpiTag, msg);
@@ -379,8 +379,7 @@ void ForkedSatJob::prepareSharing() {
 }
 bool ForkedSatJob::hasPreparedSharing() {
     if (!isInitialized() || getState() != ACTIVE) {
-        // wait for prepared clauses in case of deterministic solving
-        return !_params.deterministicSolving();
+        return true;
     }
     bool hasCollected = _solver->hasCollectedClauses();
     if (!hasCollected) prepareSharing();

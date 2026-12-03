@@ -13,7 +13,6 @@
 #include <utility>
 #include <vector>
 
-#include "app/sat/data/formula_compressor.hpp"
 #include "app/sat/proof/trusted/trusted_utils.hpp"
 #include "app/sat/proof/trusted_inc_parser_process_adapter.hpp"
 #include "app/sat/proof/trusted_noninc_parser_process_adapter.hpp"
@@ -41,10 +40,7 @@ bool SatReader::parseWithTrustedNonincrementalParser(JobDescription& desc) {
 	// Parse and sign in a separate subprocess
 	TrustedNonincParserProcessAdapter tp(_params.seed(), desc.getId());
 	uint8_t* sig;
-	std::vector<unsigned char> plain;
-	std::vector<unsigned char>* out;
-	if (_params.compressFormula()) out = &plain;
-	else out = desc.getRevisionData(desc.getRevision()).get();
+	std::vector<unsigned char>* out = desc.getRevisionData(desc.getRevision()).get();
 
 	bool ok = tp.parseAndSign(_filename.c_str(), *out, sig);
 	if (!ok) return false;
@@ -55,14 +51,6 @@ bool SatReader::parseWithTrustedNonincrementalParser(JobDescription& desc) {
 	desc.setFSize(tp.getFSize());
 	LOG(V2_INFO, "IMPCHK noninc parser -key-seed=%lu read %i vars, %i cls - sig %s\n",
 		ImpCheck::getKeySeed(_params.seed()), _max_var, _num_read_clauses, sigStr.c_str());
-
-	if (_params.compressFormula()) {
-		auto vec = desc.getRevisionData(desc.getRevision()).get();
-		auto outSizeBytesBefore = vec->size();
-		FormulaCompressor::VectorFormulaOutput cOut(vec);
-		FormulaCompressor::compress((const int*) out->data(), out->size() / sizeof(int), 0, 0, cOut, true);
-		desc.setFSize((cOut.vec->size() - outSizeBytesBefore) / sizeof(int));
-	}
 
 	_input_finished = true;
 	_input_invalid = false;
@@ -78,10 +66,7 @@ bool SatReader::parseWithTrustedIncrementalParser(JobDescription& desc) {
 	}
 
 	uint8_t* sig;
-	std::vector<unsigned char> plain;
-	std::vector<unsigned char>* out;
-	if (_params.compressFormula()) out = &plain;
-	else out = desc.getRevisionData(desc.getRevision()).get();
+	std::vector<unsigned char>* out = desc.getRevisionData(desc.getRevision()).get();
 
 	bool ok = _tppa->parseAndSign(*out, sig);
 	if (!ok) return false;
@@ -93,30 +78,9 @@ bool SatReader::parseWithTrustedIncrementalParser(JobDescription& desc) {
 	LOG(V2_INFO, "IMPCHK inc parser -key-seed=%lu read %i vars, %i cls, %i asmpt - sig %s\n",
 		ImpCheck::getKeySeed(_params.seed()), _max_var, _num_read_clauses, _tppa->getNbAssumptions(), sigStr.c_str());
 
-	if (_params.compressFormula()) {
-		auto vec = desc.getRevisionData(desc.getRevision()).get();
-		auto outSizeBytesBefore = vec->size();
-		FormulaCompressor::VectorFormulaOutput cOut(vec);
-		FormulaCompressor::compress((const int*) out->data(), out->size() / sizeof(int), 0, 0, cOut, true);
-		desc.setFSize((cOut.vec->size() - outSizeBytesBefore) / sizeof(int));
-	}
-
 	_input_finished = true;
 	_input_invalid = false;
 	return true;
-}
-
-bool SatReader::parseAndCompress(JobDescription& desc) {
-	FormulaCompressor c;
-	auto vec = desc.getRevisionData(desc.getRevision()).get();
-	auto outSizeBytesBefore = vec->size();
-	FormulaCompressor::VectorFormulaOutput out(vec);
-	_input_invalid = !c.readAndCompress(_filename.c_str(), out);
-	_input_finished = true;
-	desc.setFSize((out.vec->size() - outSizeBytesBefore) / sizeof(int));
-	_max_var = out.maxVar;
-	_num_read_clauses = out.nbClauses;
-	return !_input_invalid;
 }
 
 bool SatReader::parseInternally(JobDescription& desc) {
@@ -304,8 +268,6 @@ bool SatReader::read(JobDescription& desc) {
 		if (!ok) return false;
 	} else if (_params.onTheFlyChecking()) {
 		if (!parseWithTrustedNonincrementalParser(desc)) return false;
-	} else if (_params.compressFormula()) {
-		if (!parseAndCompress(desc)) return false;
 	} else {
 		if (!parseInternally(desc)) return false;
 	}

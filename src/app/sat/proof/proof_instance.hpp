@@ -47,10 +47,6 @@ private:
     std::vector<LratClauseId> _global_epoch_starts;
     int _current_epoch;
 
-    std::string _output_filename;
-    std::ofstream _output;
-    lrat_utils::WriteBuffer _output_buf;
-
     std::future<void> _work_future;
     bool _work_done = true;
     std::vector<LratClauseId> _outgoing_clause_ids;
@@ -62,7 +58,6 @@ private:
     unsigned long _num_total_skipped_lines = 0;
     int _max_epoch_with_skipped_lines = 0;
 
-    bool _interleave_merging {false};
     ProofMergeConnector* _merge_connector;
 
     bool _debugging {false};
@@ -73,7 +68,7 @@ public:
         int winningInstance, const std::vector<LratClauseId>& globalEpochStarts, 
         std::vector<LratClauseId>&& localEpochStarts, 
         std::vector<LratClauseId>&& localEpochOffsets, const std::string& extMemDiskDir, 
-        const std::string& outputFilenameOrEmpty, bool debugging) :
+        bool debugging) :
             _log(Logger::getMainInstance().copy("Proof", ".proof")),
             _instance_id(instanceId), _num_instances(numInstances), 
             _original_num_clauses(originalNumClauses),
@@ -84,13 +79,6 @@ public:
             _local_epoch_starts(localEpochStarts), 
             _local_epoch_offsets(localEpochOffsets), _global_epoch_starts(globalEpochStarts),
             _current_epoch(finalEpoch), 
-            _output_filename(outputFilenameOrEmpty),
-            _output([&](){
-                if (outputFilenameOrEmpty.empty()) return std::ofstream(); 
-                else return std::ofstream(outputFilenameOrEmpty, std::ofstream::binary);
-            }()),
-            _output_buf(_output),
-            _interleave_merging(outputFilenameOrEmpty.empty()),
             _debugging(debugging) {}
 
     ~ProofInstance() {
@@ -121,8 +109,6 @@ public:
     }
 
     bool finished() const {return _work_done && _finished;}
-
-    std::string getOutputFilename() const {return _output_filename;}
 
     std::vector<unsigned long> getStats() const {
         std::vector<unsigned long> stats;
@@ -229,7 +215,6 @@ private:
                             LOGGER(_log, V0_CRIT, "[ERROR] Proof %i found ext. hint %ld from epoch %i for clause %ld from epoch %i!\n", 
                                 _instance_id, hintId, hintEpoch, id, epoch);
                             LOGGER(_log, V0_CRIT, "[ERROR] Concerned line: %s\n", _current_line.toStr().c_str());
-                            _output.flush();
                             abort();
                         }
                         if (_debugging) outputLratId("BLG", hintId, dbgOfs);
@@ -239,11 +224,7 @@ private:
 
                 // Output the line
                 if (_debugging) outputLratLine("OUT", _current_line, dbgOfs);
-                if (_interleave_merging) {
-                    _merge_connector->pushBlocking(_current_line);
-                } else {
-                    lrat_utils::writeLine(_output_buf, _current_line);
-                }
+                _merge_connector->pushBlocking(_current_line);
                 _num_output_lines++;
 
                 // Remove all instances of this ID from the frontier
@@ -304,39 +285,34 @@ private:
             assert(frontierContent.empty());
             assert(backlogContent.empty());
 
-            if (_interleave_merging) {
-
-                // Insert final "stop" line which contains the statistics
-                LratLine statsLine;
-                statsLine.id = 0;
-                auto stats = getStats();
-                for (auto stat : stats) {
-                    statsLine.hints.push_back(stat);
-                }
-                SerializedLratLine serializedStatsLine(statsLine);
-                _merge_connector->pushBlocking(serializedStatsLine);
-
-                _merge_connector->markExhausted();
+            // Insert final "stop" line which contains the statistics
+            LratLine statsLine;
+            statsLine.id = 0;
+            auto stats = getStats();
+            for (auto stat : stats) {
+                statsLine.hints.push_back(stat);
             }
+            SerializedLratLine serializedStatsLine(statsLine);
+            _merge_connector->pushBlocking(serializedStatsLine);
+
+            _merge_connector->markExhausted();
 
             _finished = true;
             LOGGER(_log, V4_VVER, "%i finished pruning\n", _instance_id);
 
         } else {
             // Insert sentinel element / "stub" line to signal end of epoch
-            if (_interleave_merging) {
-                int nextIdEpoch = _current_epoch-1;
-                if (nextIdEpoch+1 >= _global_epoch_starts.size()) {
-                    LOGGER(_log, V1_WARN, "[WARN] Skipping sentinel for \"dead\" epoch %i\n", nextIdEpoch+1);
-                } else {
-                    auto sentinelId = _global_epoch_starts[nextIdEpoch+1]-1;
-                    SerializedLratLine sentinelLine(sentinelId);
-                    assert(sentinelLine.isStub());
-                    _merge_connector->pushBlocking(sentinelLine);
-                    _num_output_lines++;
-                    LOGGER(_log, V5_DEBG, "%i e.%i sentinel:%lu outlines:%lu\n", 
-                        _instance_id, _current_epoch, sentinelId, _num_output_lines);
-                }
+            int nextIdEpoch = _current_epoch-1;
+            if (nextIdEpoch+1 >= _global_epoch_starts.size()) {
+                LOGGER(_log, V1_WARN, "[WARN] Skipping sentinel for \"dead\" epoch %i\n", nextIdEpoch+1);
+            } else {
+                auto sentinelId = _global_epoch_starts[nextIdEpoch+1]-1;
+                SerializedLratLine sentinelLine(sentinelId);
+                assert(sentinelLine.isStub());
+                _merge_connector->pushBlocking(sentinelLine);
+                _num_output_lines++;
+                LOGGER(_log, V5_DEBG, "%i e.%i sentinel:%lu outlines:%lu\n", 
+                    _instance_id, _current_epoch, sentinelId, _num_output_lines);
             }
             _current_epoch--;
         }

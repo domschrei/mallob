@@ -25,8 +25,6 @@ OPTION_GROUP(grpAppSat, "app/sat", "SAT solving options")
  OPT_BOOL(restartSubprocessAtAbort,         "rspaa", "restart-subproc-at-abort", false, "Ignore abort() of a subprocess and just restart it rather than aborting yourself")
  OPT_STRING(satEngineConfig,                "sec", "sat-engine-config",                  "",                      
     "Supply config for SAT engine subprocess [internal option, do not use]")
- OPT_BOOL(copyFormulaeFromSharedMem,        "cpshm", "",                                           false,
-    "Copy each formula + assumptions from shared memory to local memory before launching solvers")
  OPT_STRING(clauseLog,                      "clause-log", "",                            "",
     "Log successfully shared clauses to the provided path")
  OPT_STRING(unitClauseLog,                  "unit-clause-log", "",                            "",
@@ -34,10 +32,8 @@ OPTION_GROUP(grpAppSat, "app/sat", "SAT solving options")
  OPT_BOOL(verboseClauseLogs,            "vcl", "", false, "Log metadata for each logged clause (-clause-log, -unit-clause-log)")
  OPT_STRING(satProfilingDir,            "spd", "sat-profiling-dir", "", "Directory to write SAT thread profiling reports to")
  OPT_INT(satProfilingLevel,             "spl", "sat-profiling-level", -1, -1, 4, "Profiling level for SAT solvers (-1=none ... 4=all)")
- OPT_BOOL(compressFormula,                  "cf", "compress-formula", false, "Compress formula serialization (reorders clauses and literals in clauses)")
  OPT_BOOL(compressModels,                   "cm", "compress-models", true, "Compress found models into hexadecimal vector in output")
  OPT_STRING(groundTruthModel,               "gtm", "", "", "Ground truth model to test learned clauses against")
- OPT_INT(replay, "replay", "", 0, 0, 2, "0: nothing, 1: record solver threads' behavior, 2: replay solving")
  OPT_INT(jobSlots, "js", "", 0, 0, LARGE_INT, "Max. concurrent SAT job streams per client process (0: use # MPI processes)")
 
 OPTION_GROUP(grpAppSatEnum, "app/sat/enum", "Model enumeration")
@@ -91,7 +87,6 @@ OPTION_GROUP(grpAppSatSharing, "app/sat/sharing", "Clause sharing configuration"
     "Only clauses up to this length will be shared")
  OPT_INT(strictLbdLimit,                    "slbdl", "strict-lbd-limit",                 60,       0,   255,
     "Only clauses with an LBD score up to this value will be shared")
- OPT_BOOL(skipClauseSharingDiagonally,      "scsd", "skip-clause-sharing-diagonally",    false, "In the ith diversification round, disable clause sharing for the (i%%numDivs)th solver")
  OPT_FLOAT(maxSharingCompensationFactor,    "mscf", "max-sharing-compensation-factor",   5,        1,   LARGE_INT,
     "Max. relative increase in size of clause sharing buffers in case of many clauses being filtered")
  OPT_BOOL(backlogExportManager,             "bem", "backlog-export-manager",             true, "Use sequentialized export manager with backlogs instead of simple HordeSat-style export")
@@ -127,7 +122,6 @@ OPTION_GROUP(grpAppSatProof, "app/sat/proof", "Production of UNSAT proofs")
  OPT_BOOL(palRupCheck,                    "palrup-check", "",                          false,                   "Check PalRUP proof immediately after its production")
  OPT_BOOL(forceIncrementalTrustedParser,  "fitp", "force-incremental-trusted-parser",  false,                   "Always parse formula with trusted incremental parser even with -otfc=0")
  OPT_BOOL(distributedProofAssembly,       "dpa", "distributed-proof-assembly",         true,                    "Distributed UNSAT proof assembly into a single file")
- OPT_BOOL(interleaveProofMerging,         "ipm", "interleave-proof-merging",           true,                    "Interleave filtering and merging of proof lines")
  OPT_BOOL(proofDebugging,                 "proof-debugging", "",                       false,                   "Output debugging information into separate files - expensive and large!")
  OPT_INT(compactProof,                    "compact-proof", "",                         0, 0, 2,        "1: Bring clause IDs in a compact shape when writing the final proof, 2: additionally deduplicate clauses")
  OPT_BOOL(uninvertProof,                  "uninvert-proof", "", true, "Uninvert combined inverted proof file")

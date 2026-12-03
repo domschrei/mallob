@@ -16,7 +16,6 @@
 #include "app/sat/sharing/store/generic_clause_store.hpp"
 #include "app/sat/solvers/optimizing_propagator.hpp"
 #include "app/sat/solvers/solver_portfolio_config.hpp"
-#include "app/sat/solvers/solving_replay.hpp"
 #include "util/random.hpp"
 #include "util/logger.hpp"
 #include "util/string_utils.hpp"
@@ -40,9 +39,6 @@ protected:
 	SolverSetup _setup;
 	LratConnector* _lrat {nullptr};
 	std::unique_ptr<OptimizingPropagator> _optimizer;
-	SolvingReplay _replay;
-	bool _clause_import_enabled = true;
-	bool _clause_export_enabled = true;
 
 // ************** INTERFACE TO IMPLEMENT **************
 
@@ -130,21 +126,6 @@ public:
 	 */
 	int getDiversificationIndex() {return _diversification_index;}
 	
-	void setClauseSharing(int numOriginalDiversifications) {
-		// Skip clause sharing occasionally after original diversification is exhausted
-		if (_setup.skipClauseSharingDiagonally && getDiversificationIndex() >= numOriginalDiversifications) {
-			int depth = getDiversificationIndex() / numOriginalDiversifications;
-			int divCycleIdx = getDiversificationIndex() % numOriginalDiversifications;
-			if (divCycleIdx+1 == depth) {
-				LOGGER(_logger, V4_VVER, "Skip clause sharing\n");
-				_clause_import_enabled = false;
-				_clause_export_enabled = false;
-			}
-		}
-	}
-	bool isClauseImportEnabled() const {
-		return _clause_import_enabled;
-	}
 
 	void applySolverConfiguration(int seed) {
 		int nbApplied = 0;
@@ -186,7 +167,6 @@ public:
 	// The learned clauses might be added later or possibly never
 	void addLearnedClause(const Mallob::Clause& c);
 	void addLearnedClauses(BufferReader& reader, int revision) {
-		if (!_clause_import_enabled) return;
 		_import_manager->setImportedRevision(revision);
 		_import_manager->performImport(reader);
 	}
@@ -194,12 +174,6 @@ public:
 	// Within the solver, fetch a clause that was previously added as a learned clause.
 	bool fetchLearnedClause(Mallob::Clause& clauseOut, GenericClauseStore::ExportMode mode = GenericClauseStore::ANY);
 	std::vector<int> fetchLearnedUnitClauses();
-
-	std::function<void(int)> _cb_result_found;
-	void setCallbackResultFound(std::function<void(int)> cb) {_cb_result_found = cb;}
-	void setFoundResult() {
-		_cb_result_found(_local_id);
-	}
 
 	bool _has_preprocessed_formula {false};
 	std::vector<int> _preprocessed_formula;
@@ -220,9 +194,6 @@ public:
 	}
 	OptimizingPropagator* getOptimizer() {
 		return _optimizer.get();
-	}
-	SolvingReplay& getReplay() {
-		return _replay;
 	}
 
 private:

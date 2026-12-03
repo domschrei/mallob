@@ -58,7 +58,6 @@ public:
     bool parseInternally(JobDescription& desc);
     bool parseWithTrustedNonincrementalParser(JobDescription& desc);
     bool parseWithTrustedIncrementalParser(JobDescription& desc);
-    bool parseAndCompress(JobDescription& desc);
 
     inline void processInt(int x, JobDescription& desc) {
         

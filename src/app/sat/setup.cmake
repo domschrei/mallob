@@ -9,7 +9,7 @@ set(SAT_SUBPROC_SOURCES src/app/sat/execution/engine.cpp src/app/sat/execution/s
     src/app/sat/data/clause_metadata.cpp src/app/sat/proof/lrat_utils.cpp src/app/sat/solvers/solver_portfolio_config.cpp CACHE INTERNAL "")
 
 # Add SAT-specific sources to main Mallob executable
-set(SAT_MALLOB_SOURCES src/app/sat/proof/incremental_trusted_parser_store.cpp src/app/sat/data/formula_compressor.cpp
+set(SAT_MALLOB_SOURCES src/app/sat/proof/incremental_trusted_parser_store.cpp
     src/app/sat/parse/sat_reader.cpp src/app/sat/execution/solving_state.cpp
     src/app/sat/job/anytime_sat_clause_communicator.cpp src/app/sat/job/forked_sat_job.cpp
     src/app/sat/job/sat_process_adapter.cpp src/app/sat/job/historic_clause_storage.cpp
@@ -100,6 +100,7 @@ new_test(serialized_formula_parser "${BASE_INCLUDES}" mallob_sat_subproc)
 new_test(lrat_utils "${BASE_INCLUDES}" mallob_sat_subproc)
 new_test(priority_clause_buffer "${BASE_INCLUDES}" mallob_sat_subproc)
 new_test(clause_store_iteration "${BASE_INCLUDES}" mallob_sat_subproc)
+new_test(historic_clause_storage "${BASE_INCLUDES}" mallob_corepluscomm)
 new_test(lrat_checker "${BASE_INCLUDES}" mallob_sat_subproc)
 new_test(portfolio_sequence "${BASE_INCLUDES}" mallob_sat_subproc)
 new_test(theory_specification "${BASE_INCLUDES}" mallob_sat_subproc)
@@ -107,5 +108,4 @@ new_test(model_string_compressor "${BASE_INCLUDES}" mallob_sat_subproc)
 new_test(sat_reader "${BASE_INCLUDES}" mallob_corepluscomm)
 new_test(job_description "${BASE_INCLUDES}" mallob_corepluscomm)
 new_test(distributed_file_merger "${BASE_INCLUDES}" mallob_corepluscomm)
-new_test(formula_compressor "${BASE_INCLUDES}" mallob_corepluscomm)
 new_test(solver_portfolio_config "${BASE_INCLUDES}" mallob_sat_subproc)

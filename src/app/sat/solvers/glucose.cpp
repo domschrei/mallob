@@ -147,8 +147,6 @@ void MGlucose::diversify(int seed) {
 
 		LOGGER(_logger, V3_VERB, "Sampled decay=%.5f\n", decay);
 	}
-
-	setClauseSharing(getNumOriginalDiversifications());
 }
 
 // Set initial phase for a given variable

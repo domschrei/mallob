@@ -63,7 +63,6 @@ private:
 	int _nb_globally_found_models {0};
 	float _time_of_first_model {-1};
 
-	bool _block_result {false};
 	int _winning_solver_id {-1};
 
 	std::vector<std::pair<long, int>> _objective;
@@ -105,7 +104,6 @@ public:
 	void updateNbGloballyFoundModels(int rev, int nbFound);
 
 	void setWinningSolverId(int globalId);
-	void syncDeterministicSolvingAndCheckForLocalWinner();
 
 	void reduceActiveThreadCount();
 	void setActiveThreadCount(int nbThreads);

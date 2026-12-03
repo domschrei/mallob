@@ -16,6 +16,7 @@
 #include "util/logger.hpp"
 #include "util/params.hpp"
 #include "util/sys/terminator.hpp"
+#include "util/sys/thread_pool.hpp"
 #include "util/sys/tmpdir.hpp"
 #include <string>
 #include <sys/stat.h>

@@ -85,7 +85,6 @@ private:
             engine.digestSharingWithoutFilter(incomingClauses, stateless);
         }
         engine.addSharingEpoch(epoch);
-        engine.syncDeterministicSolvingAndCheckForLocalWinner();
         _hsm->lastAdmittedStats = engine.getLastAdmittedClauseShare();
     }
 

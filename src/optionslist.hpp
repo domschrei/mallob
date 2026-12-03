@@ -77,7 +77,6 @@ OPTION_GROUP(grpOutput, "output", "Output")
 
 OPTION_GROUP(grpScheduling, "scheduling", "Scheduling")
  OPT_FLOAT(balancingPeriod,               "p", "balancing-period",                     0.1,  0, LARGE_INT,      "Minimum interval between subsequent rounds of balancing")
- OPT_BOOL(explicitVolumeUpdates,          "evu", "explicit-volume-updates",            false,                   "Broadcast volume updates through job tree instead of letting each PE compute it itself")
  OPT_INT(jobCacheSize,                    "jc", "job-cache-size",                      4,    0, LARGE_INT,      "Size of job cache per PE for suspended yet unfinished job nodes")
  OPT_FLOAT(loadFactor,                    "l", "load-factor",                          1,    0, 1,              "The share of PEs which should be busy at any given time")
  OPT_INT(numBounceAlternatives,           "ba", "bounce-alternatives",                 4,    1, LARGE_INT,      "Number of bounce alternatives per PE")
@@ -135,7 +134,6 @@ OPTION_GROUP(grpDebug, "debug", "Debugging")
  OPT_FLOAT(crashMonkeyProbability,        "cmp", "crash-monkey",                       0,    0, 1,              "Have an application thread crash with this probability each time it performs a certain action")
  OPT_BOOL(delayMonkey,                    "delaymonkey", "",                           false,                   "Small chance for each MPI call to block for some random amount of time")
  OPT_BOOL(latencyMonkey,                  "latencymonkey", "",                         false,                   "Block all MPI_Isend operations by a small randomized amount of time")
- OPT_BOOL(monitorMpi,                     "mmpi", "monitor-mpi",                       false,                   "Launch an additional thread per process checking when the main thread is inside an MPI call")
  OPT_STRING(subprocessPrefix,             "subproc-prefix", "",                        "",                      "Execute subprocesses with this prefix (e.g., \"valgrind\")")
  OPT_FLOAT(sysstatePeriod,                "y", "sysstate-period",                      1,    0.1, 50,           "Period for aggregating and logging global system state")
  OPT_STRING(traceDirectory,               "trace-dir", "",                             ".",                     "Directory to write thread trace files to") //[[AUTOCOMPLETE_DIRECTORY]]
@@ -145,6 +143,5 @@ OPTION_GROUP(grpDebug, "debug", "Debugging")
 
 ///////////////////////////////////////////////////////////////////////
 
-OPT_BOOL(deterministicSolving,           "ds", "deterministic-solving",                          false,                       "Perform deterministic solving (only with -mono) - considerably slower!")
 
 #endif

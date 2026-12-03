@@ -85,8 +85,6 @@ private:
     void handleRejectionOfDirectedRequest(MessageHandle& handle);
     void handleAnswerToAdoptionOffer(MessageHandle& handle);
     void handleIncomingJobDescription(MessageHandle& handle, bool deployNewRevision);
-    void handleQueryForExplicitVolumeUpdate(MessageHandle& handle);
-    void handleExplicitVolumeUpdate(MessageHandle& handle);
     void handleLeavingChild(MessageHandle& handle);
     void handleJobInterruption(MessageHandle& handle);
     void handleIncrementalJobFinished(MessageHandle& handle);

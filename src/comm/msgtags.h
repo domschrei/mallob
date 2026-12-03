@@ -7,11 +7,6 @@ A warmup message with dummy payload and without any information.
 */
 const int MSG_WARMUP = 1;
 /*
-The sender wishes to receive the current volume of job j from the receiver.
-Data type: 1 int (jobId)
-*/
-const int MSG_QUERY_VOLUME = 2;
-/*
 The receiver is queried to begin working as the i-th node of job j.
 Data type: JobRequest
 */
@@ -29,11 +24,6 @@ const int MSG_QUERY_JOB_DESCRIPTION = 6;
 const int MSG_QUERY_JOB_DESCRIPTION_SKELETON = 600;
 const int MSG_QUERY_JOB_DESCRIPTION_BY_PROXY = 601;
 
-/*
-The sender propagates a job's volume update to the receiver.
-Data type: [jobId, volume, globalCommEpoch] (3 ints)
-*/
-const int MSG_NOTIFY_VOLUME_UPDATE = 8;
 /*
 The sender transfers a full job description to the receiver.
 Data type: JobDescription

@@ -11,7 +11,6 @@
 #include <utility>
 #include <vector>
 
-#include "app/sat/data/formula_compressor.hpp"
 #include "app/sat/data/model_string_compressor.hpp"
 #include "comm/msgtags.h"
 #include "core/dtask_tracker.hpp"
@@ -222,11 +221,7 @@ public:
         }*/
         nlohmann::json copy(_json_base);
 
-        if (_params.compressFormula()) {
-            auto out = FormulaCompressor::compress(newLiterals.data(), newLiterals.size(),
-                assumptions.data(), assumptions.size());
-            newLiterals = std::move(*out.vec);
-        } else if (t.type == SatJobStreamProcessor::SatTask::SPLIT) {
+        if (t.type == SatJobStreamProcessor::SatTask::SPLIT) {
             newLiterals.push_back(INT32_MAX);
             for (int a : assumptions) newLiterals.push_back(a);
             newLiterals.push_back(0);

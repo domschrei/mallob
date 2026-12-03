@@ -130,7 +130,6 @@ void Kissat::diversify(int seed) {
     kissat_set_option(solver, "profile", _setup.profilingLevel);
 
     seedSet = true;
-    setClauseSharing(getNumOriginalDiversifications());
 
     if (_setup.flavour == PortfolioSequence::PREPROCESS || _setup.solverType == 'p') {
         LOGGER(_logger, V3_VERB, "Formula before preprocessing: %i vars, %i clauses\n",

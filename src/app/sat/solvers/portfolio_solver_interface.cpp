@@ -9,7 +9,6 @@
 #include "app/sat/sharing/adaptive_import_manager.hpp"
 #include "app/sat/sharing/ring_buffer_import_manager.hpp"
 #include "app/sat/sharing/store/generic_clause_store.hpp"
-#include "app/sat/solvers/solving_replay.hpp"
 #include "util/random.hpp"
 #include "util/sys/threading.hpp"
 #include "util/logger.hpp"
@@ -48,7 +47,6 @@ PortfolioSolverInterface::PortfolioSolverInterface(const SolverSetup& setup)
 				"." + setup.jobname + ".S"+std::to_string(setup.globalId)
 		  )), 
 		  _setup(setup),
-		  _replay(_setup.replayMode, "replay." + std::to_string(setup.globalId)),
 		  _job_name(setup.jobname),
 		  _global_id(setup.globalId), _local_id(setup.localId), 
 		  _diversification_index(setup.diversificationIndex),
@@ -181,34 +179,16 @@ void PortfolioSolverInterface::setExtProbingLearnedClauseCallback(const ProbingL
 }
 
 void PortfolioSolverInterface::addLearnedClause(const Mallob::Clause& c) {
-	if (!_clause_import_enabled) return;
 	_import_manager->addSingleClause(c);
 }
 
 bool PortfolioSolverInterface::fetchLearnedClause(Mallob::Clause& clauseOut, GenericClauseStore::ExportMode mode) {
-	if (_replay.getMode() == SolvingReplay::REPLAY)
-		return _replay.replayImportCallback(clauseOut, mode);
-	bool success = false;
-	if (_clause_import_enabled) {
-		clauseOut = _import_manager->getClause(mode);
-		success = clauseOut.begin != nullptr;
-	}
-	if (_replay.getMode() == SolvingReplay::RECORD)
-		_replay.recordImportCallback(success, clauseOut, mode);
-	return success;
+	clauseOut = _import_manager->getClause(mode);
+	return clauseOut.begin != nullptr;
 }
 
 std::vector<int> PortfolioSolverInterface::fetchLearnedUnitClauses() {
-	if (_replay.getMode() == SolvingReplay::REPLAY)
-		return _replay.replayImportCallback();
-	std::vector<int> units;
-	if (_clause_import_enabled) {
-		units = _import_manager->getUnitsBuffer();
-	}
-	if (_replay.getMode() == SolvingReplay::RECORD) {
-		_replay.recordImportCallback(units);
-	}
-	return units;
+	return _import_manager->getUnitsBuffer();
 }
 
 PortfolioSolverInterface::~PortfolioSolverInterface() {

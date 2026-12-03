@@ -40,14 +40,10 @@ public:
         _current_epoch = _success_epoch;
     }
 
-    void start() {
-        startWithInterleavedMerging(nullptr);
-    }
-
     void startWithInterleavedMerging(std::vector<ProofMergeConnector*>* connectors) {
         _fut_begin_assembly = ProcessWideThreadPool::get().addTask([&, connectors]() {
             createInstancesViaClauseEpochs(getProofBaseDir() + "/clauseepochs." + std::to_string(_this_worker_index));
-            if (connectors) assert(connectors->size() == _proof_instances.size() 
+            assert(connectors->size() == _proof_instances.size() 
                 || log_return_false("%i != %i\n", connectors->size(), _proof_instances.size()));
             beginProofAssembly(connectors);
         });
@@ -146,14 +142,6 @@ public:
         }
 
         return output;
-    }
-
-    std::vector<std::string> getProofOutputFiles() const {
-        std::vector<std::string> outputs;
-        for (auto& inst : _proof_instances) {
-            outputs.push_back(inst.getOutputFilename());
-        }
-        return outputs;
     }
 
     unsigned long getNumOriginalClauses() const {
@@ -261,7 +249,6 @@ private:
                 _success_epoch, _winning_instance, globalIdStarts,
                 std::move(localIdStartsPerInstance[i]), std::move(localIdOffsetsPerInstance[i]),
                 _params.extMemDiskDirectory(), 
-                _params.interleaveProofMerging() ? "" : proofFilenameBase + ".filtered.lrat",
                 _params.proofDebugging()
             );
         }
@@ -270,7 +257,7 @@ private:
     void beginProofAssembly(std::vector<ProofMergeConnector*>* conns) {
         int i = 0;
         for (auto& inst : _proof_instances) {
-            if (conns) inst.setProofMergeConnector(conns->at(i++));
+            inst.setProofMergeConnector(conns->at(i++));
             inst.advance(nullptr, 0);
         }
         _initialized = true;

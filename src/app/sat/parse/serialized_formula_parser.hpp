@@ -1,12 +1,12 @@
 
 #pragma once
 
-#include "app/sat/data/formula_compressor.hpp"
 #include "app/sat/proof/trusted/trusted_utils.hpp"
 #include "util/logger.hpp"
 #include <cstdint>
 #include <cstring>
 #include <memory>
+#include <vector>
 
 #define SERIALIZED_FORMULA_PARSER_BASE_CLS_CHKSUM 17
 
@@ -29,9 +29,6 @@ private:
     bool _has_true_chksum {false};
     int _true_chksum {1337};
 
-    bool _compressed {false};
-    FormulaCompressor::CompressedFormulaView _compr_view;
-
     u8 _signature[SIG_SIZE_BYTES];
 
 public:
@@ -50,19 +47,7 @@ public:
         }
     }
 
-    void setCompressed() {
-        _compr_view = FormulaCompressor::getView((const unsigned char*) _payload, sizeof(int) * _size);
-        _compressed = true;
-    }
-    bool isCompressed() const {
-        return _compressed;
-    }
-
     bool getNextLiteral(int& lit) {
-
-        if (_compressed) {
-            return _compr_view.getNextLit(lit);
-        }
 
         if (_pos == _size) return false; // done
         if (_parsing_assumptions) return false; // no clause lits left
@@ -85,10 +70,6 @@ public:
     }
 
     bool getNextAssumption(int& lit) {
-
-        if (_compressed) {
-            return _compr_view.getNextAssumption(lit);
-        }
 
         if (_pos == _size) return false; // done
         if (!_parsing_assumptions) return false;

@@ -7,7 +7,6 @@
 #include "merging/proof_merge_connector.hpp"
 #include "util/small_merger.hpp"
 #include "comm/job_tree_basic_all_reduction.hpp"
-#include "app/sat/proof/merging/proof_merge_file_input.hpp"
 #include "comm/msg_queue/message_subscription.hpp"
 
 class ProofProducer {
@@ -55,22 +54,17 @@ public:
         
         createNewProofAllReduction();
 
-        if (_params.interleaveProofMerging()) {
-            // # local instances is the ACTUAL # threads, not the original one.
-            _merge_connectors = setUpProofMerger(_setup.thisJobNumThreads);
-            _proof_assembler->startWithInterleavedMerging(&_merge_connectors);
-        } else {
-            _proof_assembler->start();
-        }
+        // # local instances is the ACTUAL # threads, not the original one.
+        _merge_connectors = setUpProofMerger(_setup.thisJobNumThreads);
+        _proof_assembler->startWithInterleavedMerging(&_merge_connectors);
     }
 
     void advanceFileMerger() {
         if (!_file_merger) return;
 
         assert(_proof_assembler);
-        if (_file_merger->readyToMerge() && (!_params.interleaveProofMerging() || _proof_assembler->initialized())) {
-            if (_params.interleaveProofMerging()) 
-                _file_merger->setNumOriginalClauses(_proof_assembler->getNumOriginalClauses());
+        if (_file_merger->readyToMerge() && _proof_assembler->initialized()) {
+            _file_merger->setNumOriginalClauses(_proof_assembler->getNumOriginalClauses());
             _file_merger->beginMerge();
         } 
         
@@ -114,10 +108,6 @@ public:
         }
 
         if (_proof_assembler->finished() && _proof_all_reduction) {
-            if (!_params.interleaveProofMerging()) {
-                setUpProofMerger(-1);
-                _file_merger->setNumOriginalClauses(_proof_assembler->getNumOriginalClauses());
-            }
             _proof_all_reduction.reset();
         }
     }
@@ -139,23 +129,12 @@ private:
     
         std::vector<ProofMergeConnector*> connectors;
 
-        if (_params.interleaveProofMerging()) {
-
-            // Populate _local_merge_inputs with connectors
-            assert(numLocalInstances > 0);
-            for (size_t i = 0; i < numLocalInstances; i++) {
-                // Each of these will be connected to the output of a ProofInstance
-                connectors.push_back(new SPSCBlockingRingbuffer<SerializedLratLine>(32768));
-                _local_merge_inputs.emplace_back(connectors.back());
-            }
-            
-        } else {
-
-            // Populate _local_merge_inputs with local file inputs
-            auto proofFiles = _proof_assembler->getProofOutputFiles();
-            for (auto& proofFile : proofFiles) {
-                _local_merge_inputs.emplace_back(new ProofMergeFileInput(proofFile));
-            }
+        // Populate _local_merge_inputs with connectors
+        assert(numLocalInstances > 0);
+        for (size_t i = 0; i < numLocalInstances; i++) {
+            // Each of these will be connected to the output of a ProofInstance
+            connectors.push_back(new SPSCBlockingRingbuffer<SerializedLratLine>(32768));
+            _local_merge_inputs.emplace_back(connectors.back());
         }
 
         // Set up local merger: Merges together all local proof parts

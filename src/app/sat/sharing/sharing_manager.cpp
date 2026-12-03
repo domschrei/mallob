@@ -24,7 +24,6 @@
 #include "app/sat/sharing/backlog_export_manager.hpp"
 #include "app/sat/data/clause_metadata.hpp"
 #include "app/sat/data/solver_statistics.hpp"
-#include "app/sat/sharing/buffer/deterministic_clause_synchronizer.hpp"
 #include "app/sat/sharing/clause_id_alignment.hpp"
 #include "app/sat/sharing/filter/importing_solver.hpp"
 #include "app/sat/solvers/portfolio_solver_interface.hpp"
@@ -123,17 +122,8 @@ SharingManager::SharingManager(
 		_solvers[i]->setExtProbingLearnedClauseCallback([&](int effectiveClauseLength) {
 			return effectiveClauseLength <= _clause_store->getMaxAdmissibleEffectiveClauseLength();
 		});
-		_solvers[i]->setCallbackResultFound([&](int localId) {
-			if (_det_sync) _det_sync->notifySolverDone(localId);
-		});
 		_solver_revisions.push_back(_solvers[i]->getSolverSetup().solverRevision);
 		_solver_stats.push_back(&_solvers[i]->getSolverStatsRef());
-	}
-
-	if (_params.deterministicSolving()) {
-		_det_sync.reset(new DeterministicClauseSynchronizer(_solvers, _num_original_clauses, [&](auto call) {
-			onProduceClause(call.solverId, call.solverRevision, call.clause, call.condLits, true);
-		}));
 	}
 
 	if (_job_index == 0 && _params.clauseLog.isSet()) {
@@ -156,13 +146,7 @@ SharingManager::SharingManager(
 	}
 }
 
-void SharingManager::onProduceClause(int solverId, int solverRevision, const Clause& clause, const std::vector<int>& condLits, bool recursiveCall) {
-
-	if (!recursiveCall && _det_sync) {
-		// Deterministic solving!
-		_det_sync->insertBlocking(solverId, solverRevision, clause, condLits);
-		return;
-	}
+void SharingManager::onProduceClause(int solverId, int solverRevision, const Clause& clause, const std::vector<int>& condLits) {
 
 	if (_solver_revisions[solverId] != solverRevision) return;
 
@@ -291,15 +275,6 @@ void SharingManager::onProduceClause(int solverId, int solverRevision, const Cla
 
 std::vector<int> SharingManager::prepareSharing(int totalLiteralLimit, int& outSuccessfulSolverId, int& outNbLits) {
 
-	if (_det_sync) {
-		if (!_det_sync->areAllSolversSyncReady()) return std::vector<int>();
-		outSuccessfulSolverId = _det_sync->waitUntilSyncReadyAndReturnSolverIdWithResult();
-		LOGGER(_logger, V4_VVER, "All solvers synced\n");
-		if (outSuccessfulSolverId >= 0) {
-			LOGGER(_logger, V4_VVER, "Emit successful solver ID %i\n", outSuccessfulSolverId);
-		}
-	}
-
 	_sharing_op_ongoing = true;
 
 	// Flushing the priority clause buffer results in owning locks
@@ -413,7 +388,6 @@ void SharingManager::digestSharingWithFilter(std::vector<int>& clauseBuf, std::v
 	for (size_t i = 0; i < _solvers.size(); i++) {
 		auto& solver = _solvers[i];
 		if (!solver || !_solver_stats[i]) continue; // solver was cleaned up
-		if (!solver->isClauseImportEnabled()) continue;
 		assert(i == solver->getLocalId());
 		importingSolvers.emplace_back(solver->getGlobalId(), solver->getLocalId(), _solver_stats[i], _id_alignment.get());
 	}
@@ -556,13 +530,6 @@ void SharingManager::setWinningSolverId(int globalId) {
 	_logger.log(V5_DEBG, "S%i is global winner\n", globalId);
 }
 
-bool SharingManager::syncDeterministicSolvingAndCheckForWinningSolver() {
-	if (!_det_sync) return false;
-
-	// Deterministic solving: resume solvers
-	return _det_sync->syncAndCheckForLocalWinner(_global_solver_id_with_result);
-}
-
 SharingStatistics SharingManager::getStatistics() {
 
 	_logger.log(V5_DEBG, "Observed non-unit LBDs: 0:%i 1:%i 2:%i len-1:%i len:%i\n", 
@@ -588,9 +555,6 @@ void SharingManager::continueClauseImport(int solverId) {
 		return effectiveClauseLength <= _clause_store->getMaxAdmissibleEffectiveClauseLength();
 	});
 	_solver_stats[solverId] = &_solvers[solverId]->getSolverStatsRef();
-	_solvers[solverId]->setCallbackResultFound([&](int localId) {
-		if (_det_sync) _det_sync->notifySolverDone(localId);
-	});
 }
 
 void SharingManager::finalize() {

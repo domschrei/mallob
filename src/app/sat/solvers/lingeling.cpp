@@ -118,8 +118,6 @@ void Lingeling::diversify(int seed) {
 	lglsetopt(solver, "seed", seed);
 	lglsetopt(solver, "classify", 0);
 
-	setClauseSharing(getNumOriginalDiversifications());
-
 	if (_setup.flavour == PortfolioSequence::PREPROCESS) {
 		LOGGER(_logger, V4_VVER, "preprocess\n");
 		lglsetopt (solver, "dlim", 0);

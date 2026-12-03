@@ -9,7 +9,6 @@
 #include "app/sat/data/theories/theory_specification.hpp"
 #include "app/sat/sharing/clause_logger.hpp"
 #include "app/sat/solvers/solver_portfolio_config.hpp"
-#include "app/sat/solvers/solving_replay.hpp"
 #include "util/logger.hpp"
 #include "util/sys/fileutils.hpp"
 #include "util/sys/thread_pool.hpp"
@@ -73,8 +72,6 @@ SatEngine::SatEngine(const Parameters& params, const SatProcessConfig& config, L
 	_num_active_solvers = _num_solvers;
 	int numOrigSolvers = params.numThreadsPerProcess();
 	_job_id = config.jobid;
-	
-	_block_result = _params.deterministicSolving();
 
 	// Retrieve the string defining the cycle of solver choices, one character per solver
 	// e.g. "llgc" => lingeling lingeling glucose cadical lingeling lingeling glucose ...
@@ -116,23 +113,10 @@ SatEngine::SatEngine(const Parameters& params, const SatProcessConfig& config, L
 			// Create directory for partial proofs
 			proofDirectory = params.proofDirectory() + "/proof" + config.getJobStr();
 			FileUtils::mkdir(proofDirectory);
-			if (_params.compressFormula()) {
-				LOG(V1_WARN, "[WARN] Using proof production (-proof) combined with formula compression (-cf): "
-					"Irredundant clause IDs in the produced proof will be ordered differently (by clause length). "
-					"Running a vanilla LRUP checker on the input CNF and the produced proof will fail!\n");
-			}
 			if (_params.palRup())
 				LOG(V2_INFO, "Writing PalRUP proof to %s\n", proofDirectory.c_str());
 		}
     }
-
-	// Launched for deterministic solving?
-	if (_params.deterministicSolving()) {
-		if (_params.skipClauseSharingDiagonally()) {
-			LOG(V3_VERB, "Deterministic mode: Disabling -scsd\n");
-			_params.skipClauseSharingDiagonally.set(false);
-		}
-	}
 
 	// Read options from app config
 	AppConfiguration appConfig; appConfig.deserialize(params.applicationConfiguration());
@@ -216,8 +200,6 @@ SatEngine::SatEngine(const Parameters& params, const SatProcessConfig& config, L
 	setup.jobId = config.jobid;
 	setup.baseSeed = params.seed();
 	setup.isJobIncremental = config.incremental;
-	setup.replayMode = _params.replay() == 1 ? SolvingReplay::RECORD :
-		(_params.replay() == 2 ? SolvingReplay::REPLAY : SolvingReplay::NONE);
 	setup.strictMaxLitsPerClause = params.strictClauseLengthLimit();
 	setup.strictLbdLimit = params.strictLbdLimit();
 	setup.qualityMaxLitsPerClause = params.qualityClauseLengthLimit();
@@ -232,7 +214,6 @@ SatEngine::SatEngine(const Parameters& params, const SatProcessConfig& config, L
 	setup.solverRevision = 0;
 	setup.minImportChunksPerSolver = params.minNumChunksForImportPerSolver();
 	setup.numBufferedClsGenerations = params.bufferedImportedClsGenerations();
-	setup.skipClauseSharingDiagonally = params.skipClauseSharingDiagonally();
 	setup.adaptiveImportManager = params.adaptiveImportManager();
 	setup.maxNumSolvers = config.mpisize * params.numThreadsPerProcess();
 	setup.numVars = numVars;
@@ -478,7 +459,6 @@ bool SatEngine::isFullyInitialized() {
 
 int SatEngine::solveLoop() {
 	if (isCleanedUp()) return -1;
-	if (_block_result) return -1;
 
 	// perform GC in export filter whenever necessary
 	if (_sharing_manager) _sharing_manager->collectGarbageInFilter();
@@ -509,10 +489,6 @@ int SatEngine::solveLoop() {
 				break;
 			}
 		} else if (_solver_threads[i]->hasFoundResult(_revision)) {
-
-			if (_params.deterministicSolving() && _solver_interfaces[i]->getGlobalId() != _winning_solver_id)
-				continue; // not the successful solver we're looking for
-
 			auto& result = _solver_threads[i]->getSatResult();
 			if (result.result > 0 && result.revision == _revision) {
 
@@ -675,12 +651,6 @@ void SatEngine::returnClauses(std::vector<int>& clauseBuf) {
 void SatEngine::digestHistoricClauses(int epochBegin, int epochEnd, std::vector<int>& clauseBuf) {
 	if (isCleanedUp()) return;
 	_sharing_manager->digestHistoricClauses(epochBegin, epochEnd, clauseBuf);
-}
-
-void SatEngine::syncDeterministicSolvingAndCheckForLocalWinner() {
-	if (_block_result) {
-		_block_result = !_sharing_manager->syncDeterministicSolvingAndCheckForWinningSolver();
-	}
 }
 
 void SatEngine::reduceActiveThreadCount() {
