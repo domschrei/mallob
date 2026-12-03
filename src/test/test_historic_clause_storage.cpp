@@ -1,4 +1,6 @@
 
+#include <assert.h>
+
 #include "app/sat/sharing/buffer/adaptive_clause_database.hpp"
 #include "util/sys/process.hpp"
 #include "util/sys/thread_pool.hpp"
@@ -30,8 +32,14 @@ void testSimple() {
         clause.lbd = 2;
         builder.append(clause);
         storage.addSharingAndPrepareResharing(epoch, clauses);
-        while (!storage.hasPreparedResharing()); // busy waiting
+        // Wait for the resharing to be prepared; time out after 5 seconds.
+        float deadline = Timer::elapsedSeconds() + 5.0f;
+        while (!storage.hasPreparedResharing()) {
+            assert(Timer::elapsedSeconds() < deadline);
+        }
         auto resharing = storage.getResharing();
+        assert(resharing.epochEnd > resharing.epochBegin);
+        assert(!resharing.clauses.empty());
         std::string litsOut;
         for (int lit : resharing.clauses) litsOut += std::to_string(lit) + " ";
         LOG(V2_INFO, "RESHARING e=%i: [%i,%i) %s\n", epoch, resharing.epochBegin, resharing.epochEnd, litsOut.c_str());

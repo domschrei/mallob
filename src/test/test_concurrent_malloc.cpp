@@ -29,6 +29,7 @@ void testConcurrentAllocation(Parameters& params) {
             for (int j = 0; j < nAllocs; j++) {
                 size_t memsize = 1'000'000+1'000*j;
                 void* mem = malloc(memsize);
+                assert(mem != nullptr);
                 memory.push_back(mem);
                 if (memory.size() >= 100) {
                     free(memory.front());

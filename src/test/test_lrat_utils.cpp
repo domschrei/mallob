@@ -1,5 +1,6 @@
 
 #include <assert.h>
+#include <cstdio>
 #include <ios>
 #include <vector>
 
@@ -60,6 +61,7 @@ void test() {
         LratLine noLine;
         assert(!lrat_utils::readLine(buf, noLine));
     }
+    remove("test.lrat");
 }
 
 int main() {

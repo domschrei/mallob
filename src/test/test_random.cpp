@@ -1,6 +1,7 @@
 
 #include <assert.h>
 #include <stddef.h>
+#include <set>
 #include <vector>
 #include <string>
 
@@ -30,12 +31,14 @@ void testSelection(Parameters& params) {
         SplitMix64Rng rng(params.seed()*maxReps+rep);
         auto rngLambda = [&]() {return ((double)rng()) / rng.max();};
         auto selection = random_choice_k_from_n(elems.data(), elems.size(), k, rngLambda);
-        assert(selection.size() == 16);
-        
-        // Print out
-        //std::string report;
-        //for (auto& elem : selection) report += std::to_string(elem) + " ";
-        //LOG(V2_INFO, "Selected elements: %s\n", report.c_str());
+        assert((int)selection.size() == k);
+
+        // All elements must be in range and distinct.
+        std::set<int> seen;
+        for (int elem : selection) {
+            assert(elem >= 0 && elem < (int)elems.size());
+            assert(seen.insert(elem).second); // fails if elem appears twice
+        }
 
         for (int elem : selection) hist.increment(elem+1);
     }

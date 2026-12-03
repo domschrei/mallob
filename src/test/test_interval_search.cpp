@@ -127,6 +127,7 @@ int main() {
     Logger::init(0, V5_DEBG);
     Process::init(0);
 
+    testIllustrativeExample();
     testIllustrativeExampleScaled();
-    //for (int i=1; i<100; i++) testExhaustive();
+    testExhaustive();
 }

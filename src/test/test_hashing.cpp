@@ -72,12 +72,19 @@ void testNonCommutativeHashFunctionDistribution() {
         buckets[h % nbBuckets]++;
     }
 
+    // With 100k clauses and 256 buckets, expected count per bucket is ~390.
+    // Allow a wide margin: each bucket must have between 100 and 1000 entries.
+    int expected = nbTotal / nbBuckets;
     for (int b = 0; b < nbBuckets; b++) {
         LOG(V2_INFO, "b=%i\tn=%i\tr=%.3f\n", b, buckets[b], buckets[b]/(float)nbTotal);
+        assert(buckets[b] >= expected/4);
+        assert(buckets[b] <= expected*4);
     }
 }
 
 int main() {
+    Random::init(rand(), rand());
+    Logger::init(0, V2_INFO);
     testCollisions();
     testNonCommutativeHashFunctionDistribution();
 }
