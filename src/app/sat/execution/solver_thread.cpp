@@ -395,8 +395,16 @@ void SolverThread::reportResult(int res, int revision, std::vector<int> solution
         _state_mutex.lock();
         _result.setSolutionToSerialize(solution.data(), solution.size());
     } else {
-        auto failed = _solver.getFailedAssumptions();
-        auto failedVec = std::vector<int>(failed.begin(), failed.end());
+        std::vector<int> failedVec;
+        const auto& setup = _solver.getSolverSetup();
+        if (setup.isJobIncremental && !setup.doIncrementalSolving) {
+            // Non-incremental solver: assumptions were added as permanent unit clauses,
+            // so the solver cannot tell which of them failed. Report all of them (a valid core).
+            failedVec = _pending_assumptions;
+        } else {
+            auto failed = _solver.getFailedAssumptions();
+            failedVec = std::vector<int>(failed.begin(), failed.end());
+        }
         if (_lrat) {
             LOGGER(_logger, V3_VERB, "Validating UNSAT (rev. %i) ...\n", revision);
             _logger.flush();

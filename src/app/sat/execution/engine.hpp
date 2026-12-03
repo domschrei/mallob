@@ -51,6 +51,7 @@ private:
 	std::list<std::future<void>> _solver_thread_cleanups;
 
 	std::vector<RevisionData> _revision_data;
+	bool _has_pseudoincremental_solvers {false}; // incremental job with non-incremental solver threads?
 	
 	bool _solvers_started = false;
 	volatile SolvingStates::SolvingState _state;

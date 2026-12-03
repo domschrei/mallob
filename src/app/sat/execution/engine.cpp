@@ -193,9 +193,13 @@ SatEngine::SatEngine(const Parameters& params, const SatProcessConfig& config, L
 		}
 		*solverToAdd += numFullCycles + (i < begunCyclePos);
 	}
-	if (config.incremental && hasPseudoincrementalSolvers) {
-		LOG(V0_CRIT, "[ERROR] Non-incremental solvers are currently unsupported for incremental jobs.\n");
-		abort();
+	for (auto& item : portfolio.prefix) if (!item.incremental) hasPseudoincrementalSolvers = true;
+	// Non-incremental ("pseudo-incremental") solvers in an incremental job are replaced
+	// by a fresh solver for each new revision (see appendRevision), which needs the formula
+	// data of all revisions to be kept.
+	_has_pseudoincremental_solvers = config.incremental && hasPseudoincrementalSolvers;
+	if (_has_pseudoincremental_solvers) {
+		LOGGER(_logger, V3_VERB, "Incremental job with non-inc solvers: restarting at each rev. and disabling clause export\n");
 	}
 
 	// Solver-agnostic options each solver in the portfolio will receive
@@ -290,6 +294,11 @@ SatEngine::SatEngine(const Parameters& params, const SatProcessConfig& config, L
 		setup.modelCheckingLratConnector = modelCheckingLratConnector;
 		setup.avoidUnsatParticipation = (params.proofOutputFile.isSet() || params.onTheFlyChecking() || _params.palRup()) && !item.outputProof;
 		setup.exportClauses = !setup.avoidUnsatParticipation;
+		if (setup.isJobIncremental && !setup.doIncrementalSolving) {
+			// A non-incremental solver adds the assumptions as permanent unit clauses,
+			// so the clauses it derives may not hold for others / for later revisions.
+			setup.exportClauses = false;
+		}
 		setup.enumerateModels = params.enumerateModels();
 		setup.solverConfig = &_spc;
 
@@ -428,7 +437,7 @@ void SatEngine::appendRevision(int revision, RevisionData data, bool lastRevisio
 			}
 		}
 	}
-	if (!_params.enumerateModels())
+	if (!_params.enumerateModels() && !_has_pseudoincremental_solvers)
 		_revision_data.back().fLits.reset(); // formula increment no longer needed here
 	_revision = revision;
 }
