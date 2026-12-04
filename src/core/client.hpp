@@ -181,6 +181,8 @@ private:
     void finishJob(int jobId, bool hasIncrementalSuccessors);
 
     JobDescription* getActiveJob(int jobId);
+    // Whether a result for this revision of the job was already reported (e.g., UNKNOWN after an interrupt)
+    bool isRevisionDone(int jobId, int revision);
 };
 
 #endif

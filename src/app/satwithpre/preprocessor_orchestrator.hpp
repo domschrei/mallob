@@ -84,21 +84,24 @@ public:
                 // check prerequisites
                 if (actor.prerequisite && actor.prerequisite->state != ActorContext::FINISHED)
                     continue; // prerequisite not done yet - skip for now
+                // the formula this actor works on
+                auto formula = actor.prerequisite ? actor.prerequisite->formula : &_base_cnf;
                 // never initialize an actor whose prerequisite didn't lead to a required simplification
                 if (actor.prerequisite && actor.onlyStartIfPrerequisiteSimplified && actor.prerequisite->result != SatPreprocessActor::SIMPLIFIED) {
                     actor.state = ActorContext::FINISHED;
                     actor.result = SatPreprocessActor::NONE;
+                    actor.formula = formula; // unchanged formula for any actors depending on this one
                     continue;
                 }
                 // was the actor displaced before we even started it? -> mark as done immediately
                 if (actor.timeOfSignalledDisplacement > 0) {
                     actor.state = ActorContext::FINISHED;
                     actor.result = SatPreprocessActor::NONE;
+                    actor.formula = formula; // unchanged formula for any actors depending on this one
                     continue;
                 }
 
                 // prerequisite done: initialize actor
-                auto formula = actor.prerequisite ? actor.prerequisite->formula : &_base_cnf;
                 auto name = std::to_string(actorIdx) + ":";
                 if (!actor.groupId.empty()) actor.groupId = "#" + std::to_string(_desc.getId()) + ":" + actor.groupId;
                 Parameters params(_params);

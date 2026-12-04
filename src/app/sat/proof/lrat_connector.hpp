@@ -2,6 +2,7 @@
 #pragma once
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -58,7 +59,8 @@ private:
     volatile bool _do_parse {false};
     volatile int _arrived_revision {-1};
     volatile int _accepted_revision {-1};
-    volatile int _last_concluded_rev {-1};
+    // Written by the acceptor thread only after the revision's witness (if any) has been stored
+    std::atomic_int _last_concluded_rev {-1};
     volatile int _next_rev_to_conclude {-1};
 
     float _tampering_chance_per_mille {0};
@@ -345,27 +347,32 @@ private:
                 }
             } else if (op.isUnsatValidation() || op.isSatValidation()) {
                 // SAT / UNSAT result
-                _last_concluded_rev = _accepted_revision;
+                const int concludedRev = _accepted_revision;
                 u32 code = op.isSatValidation() ? 10 : 20;
                 if (op.isUnsatValidation())
                     assumptions = std::vector(op.data.concludeUnsat.failed, op.data.concludeUnsat.failed + op.data.concludeUnsat.nbFailed);
                 std::string litStr;
                 for (int lit : assumptions) litStr += " " + std::to_string(lit);
-                if (_last_concluded_rev == 0) {
+                if (concludedRev == 0) {
                     LOGGER(_logger, V0_CRIT, "IMPCHK_CONFIRM %u %u %s%s\n", cidx, code,
                         Logger::dataToHexStr(sig, SIG_SIZE_BYTES).c_str(), litStr.c_str());
-                    if (_last_concluded_rev == 0)
-                        LOGGER(_logger, V2_INFO, "Use %s -key-seed=%lu to confirm fingerprint\n",
-                            ImpCheckProgramLookup::getConfirmerExecutablePath(_incremental).c_str(),
-                            ImpCheck::getKeySeed(_base_seed));
+                    LOGGER(_logger, V2_INFO, "Use %s -key-seed=%lu to confirm fingerprint\n",
+                        ImpCheckProgramLookup::getConfirmerExecutablePath(_incremental).c_str(),
+                        ImpCheck::getKeySeed(_base_seed));
                 }
                 Witness w;
                 w.cidx = cidx;
                 w.result = code;
                 memcpy(w.data, sig, SIG_SIZE_BYTES);
                 w.asmpt = assumptions;
-                auto lock = _mtx_witnesses.getLock();
-                _witness_by_revision[(int) _last_concluded_rev] = std::move(w);
+                {
+                    auto lock = _mtx_witnesses.getLock();
+                    _witness_by_revision[concludedRev] = std::move(w);
+                }
+                // Only now announce the conclusion: waitForConclusion() then finds the witness.
+                // (Announcing it earlier made a waiting solver thread find no witness and
+                // drop its result, so that no result was reported at all.)
+                _last_concluded_rev = concludedRev;
             } else if (op.isBeginLoad()) {
                 if (cidx == 0) continue;
                 // obsolete "unknown" result (not actually unknown)

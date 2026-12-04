@@ -57,9 +57,10 @@ c 6.164 1 <#230> S6.0 IMPCHK_CONFIRM 1280 20 8791e38feb111d9094da61be8651478a
 c 6.164 1 <#230> S6.0 Use iimpcheck_confirm -key-seed=13805254743912277295 to confirm fingerprint
 ```
 The `IMPCHK_CONFIRM` line indicates that ImpCheck validated a result of code 20 (UNSAT, 10=SAT) on a formula with 1280 clauses; the appended fingerprint serves as a witness for this result.
-To be extra safe (e.g., if you are suspecting garbled or tampered-with logging output), accordingly execute a command like this to validate the output fingerprint:
+To be extra safe (e.g., if you are suspecting garbled or tampered-with logging output), accordingly write the three values from the `IMPCHK_CONFIRM` line to a witness file and execute a command like this to validate the output fingerprint:
 ```bash
-build/iimpcheck_confirm -key-seed=13805254743912277295 -formula=instances/r3unsat_300.cnf -result=20 -sig=8791e38feb111d9094da61be8651478a
+echo "1280 20 8791e38feb111d9094da61be8651478a" > witness.txt
+build/iimpcheck_confirm -key-seed=13805254743912277295 -formula=instances/r3unsat_300.cnf -witness=witness.txt
 ```
 For incremental problems, Mallob will write a file `witness.#<jobid>` to the directory specified via the `-log` option (if existent) and a subsequent check of all results works as follows:
 ```bash

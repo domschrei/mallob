@@ -14,6 +14,7 @@ source $(dirname "$0")/systest_commons.sh
 mkdir -p .api/jobs.0/
 mkdir -p .api/jobs.0/{in,out,introduced}/
 cleanup
+rm -f _systest.* 2>/dev/null
 
 glucose=""
 if [ x$GLUCOSE == x1 ]; then
@@ -131,8 +132,8 @@ function test_oscillating() {
 function test_oscillating_ontheflycheck() {
     announce_suite oscontheflycheck
 
-    if [ ! -f build/impcheck_parse -o ! -f build/impcheck_check -o ! -f build/impcheck_confirm ]; then
-        error "ImpCheck executable(s) not present at ./build/ - cannot run this test."
+    if [ ! -f build/iimpcheck_parse -o ! -f build/iimpcheck_check -o ! -f build/iimpcheck_confirm ]; then
+        error "ImpCheck executable(s) (iimpcheck_*) not present at ./build/ - cannot run this test."
     fi
 
     # Generate periodic "disturbance" jobs
@@ -152,7 +153,7 @@ function test_oscillating_ontheflycheck() {
     arrival=15 application=$app priority=0.3 introduce_job unsat-main-2 instances/r3unsat_300.cnf
     arrival=30 application=$app priority=0.2 introduce_job sat-main-3 instances/r3sat_300.cnf
     arrival=45 application=$app priority=0.1 introduce_job sat-main-4 instances/r3sat_300.cnf
-    test 16 -t=1 -c=1 -J=$((n+4)) -satsolver='ck+(c)*' -checkjsonresults -otfc=1 -jc=2 $@
+    test 16 -t=1 -c=1 -J=$((n+4)) -satsolver='ck+(c)*' -checkjsonresults -otfc=1 -otfci=1 -jc=2 $@
 }
 
 function test_incremental_scheduling() {
@@ -172,29 +173,91 @@ function test_certified_unsat() {
     test_cert_unsat 8 instances/r3unsat_250.cnf -assertresult=UNSAT -t=2 $@
 }
 
+# Note: The on-the-fly checking tests use the incremental ImpCheck programs (-otfci=1)
+# since the verified ImpCake programs (-otfci=0) do not support model checking (-otfcm=1).
 function test_ontheflycheck() {
     announce_suite ontheflycheck
 
-    if [ ! -f build/impcheck_parse -o ! -f build/impcheck_check -o ! -f build/impcheck_confirm ]; then
-        error "ImpCheck executable(s) not present at ./build/ - cannot run this test."
+    if [ ! -f build/iimpcheck_parse -o ! -f build/iimpcheck_check -o ! -f build/iimpcheck_confirm ]; then
+        error "ImpCheck executable(s) (iimpcheck_*) not present at ./build/ - cannot run this test."
     fi
 
     instancefile="instances/r3sat_200.cnf"
-    test 1 -t=1 -mono=$instancefile -otfc=1 -assertresult=VSAT $@
-    test 1 -t=8 -mono=$instancefile -otfc=1 -satsolver='ck+l+(c)*' -assertresult=VSAT $@
-    test 4 -t=4 -mono=$instancefile -otfc=1 -satsolver='ck+l+(c)*' -assertresult=VSAT $@
+    test 1 -t=1 -mono=$instancefile -otfc=1 -otfci=1 -assertresult=VSAT $@
+    test 1 -t=8 -mono=$instancefile -otfc=1 -otfci=1 -satsolver='ck+l+(c)*' -assertresult=VSAT $@
+    test 4 -t=4 -mono=$instancefile -otfc=1 -otfci=1 -satsolver='ck+l+(c)*' -assertresult=VSAT $@
     
     for instancefile in instances/r3unsat_{2,3}00.cnf ; do
-        test 1 -t=1 -mono=$instancefile -otfc=1 -assertresult=VUNSAT $@
-        test 1 -t=8 -mono=$instancefile -otfc=1 -satsolver='ck+l+(c)*' -assertresult=VUNSAT $@
-        test 4 -t=4 -mono=$instancefile -otfc=1 -satsolver='ck+l+(c)*' -assertresult=VUNSAT $@
+        test 1 -t=1 -mono=$instancefile -otfc=1 -otfci=1 -assertresult=VUNSAT $@
+        test 1 -t=8 -mono=$instancefile -otfc=1 -otfci=1 -satsolver='ck+l+(c)*' -assertresult=VUNSAT $@
+        test 4 -t=4 -mono=$instancefile -otfc=1 -otfci=1 -satsolver='ck+l+(c)*' -assertresult=VUNSAT $@
     done
 }
 
+# Tests of the presets in config/presets/ that involve the SATWITHPRE application
+# (orchestrated preprocessing and solving), and of the SATWITHPRE actor configurations.
+function test_satwithpre() {
+    announce_suite satwithpre
+
+    # Presets running SATWITHPRE directly (sat-cascading-safe: incl. verification of the proof chain)
+    for preset in sat-cascading-quick sat-cascading-safe fmcad26-sweepNsat-quick fmcad26-sweepNsat-exhaustive; do
+        test_preset $preset 2 "^s SATISFIABLE" -t=2 -mono=instances/r3sat_300.cnf $@
+        test_preset $preset 2 "^s UNSATISFIABLE" -t=2 -mono=instances/r3unsat_300.cnf $@
+    done
+
+    # Presets using SATWITHPRE for non-incremental SAT tasks of MaxSAT and SMT solving.
+    # By default, such a task is only spawned after 5s (-nisd=5000); -nisd=1 makes sure
+    # that SATWITHPRE is in fact used for these small instances.
+    test_preset maxsat-with-pre 4 "^s OPTIMUM FOUND;^o 328$" -t=2 -nisd=1 \
+        -mono=instances/wcnf/warehouses_wt-warehouse0.wcsp.wcnf $@
+    for instance in rw_rule_candidate_vmcai_2022_bw512_3 modulus_true.c.17; do
+        test_preset smt-with-pre 4 "^s UNSATISFIABLE" -t=2 -nisd=1 -mono=instances/smt/$instance.smt2 $@
+    done
+
+    # Each actor configuration of SATWITHPRE (MALLOBSWEEP actors require job communicators: -jcup)
+    for config in config/satwithpre/actors_*.json; do
+        for result in sat unsat; do
+            mkdir -p $presetout
+            testlabel="Actor configuration $config" assertlines="^s ${result^^}ISFIABLE" presetout_check=1 \
+                test 2 -mono-app=SATWITHPRE \
+                -preprocess-config=$config -jcup=0.05 -t=2 -s2f=$presetout/solution.txt \
+                -mono=instances/r3${result}_300.cnf $@
+        done
+    done
+}
+
+# Tests of the further presets in config/presets/ (except for the fmcad26-sweep-exhaustive preset,
+# which keeps sweeping for a long time by design).
+function test_presets() {
+    announce_suite presets
+
+    # Real-time checking of results: also confirms the reported fingerprint (see check())
+    test_preset sat-realtimecheck 2 "^s SATISFIABLE" -t=2 -mono=instances/r3sat_300.cnf -assertresult=VSAT $@
+    test_preset sat-realtimecheck 2 "^s UNSATISFIABLE" -t=2 -mono=instances/r3unsat_300.cnf -assertresult=VUNSAT $@
+    # Monolithic proof: the LRAT proof is checked afterwards (see check_preset_outputs())
+    test_preset sat-monolithicproof 2 "^s SATISFIABLE" -t=2 -mono=instances/r3sat_300.cnf $@
+    test_preset sat-monolithicproof 2 "^s UNSATISFIABLE" -t=2 -mono=instances/r3unsat_300.cnf $@
+    # PalRUP: solving and checking in one run, and in two separate runs
+    test_preset palrup-solve-check 2 "^s UNSATISFIABLE;PalRUP VALIDATED UNSAT" -t=2 -mono=instances/r3unsat_200.cnf $@
+    keeppresetout=1 test_preset palrup-solve 2 "^s UNSATISFIABLE" -t=2 -mono=instances/r3unsat_200.cnf $@
+    test_preset palrup-check 2 "^s UNSATISFIABLE;PalRUP VALIDATED UNSAT" -t=2 \
+        -proof-dir=$(echo $presetout/proofs/proof*) -mono=instances/r3unsat_200.cnf $@
+    # SMT solving
+    for instance in rw_rule_candidate_vmcai_2022_bw512_3 modulus_true.c.17; do
+        test_preset smtcomp26 2 "^s UNSATISFIABLE" -t=2 -mono=instances/smt/$instance.smt2 $@
+    done
+    # Sweeping alone does not decide the formula
+    test_preset fmcad26-sweep-quick 2 "^s UNKNOWN" -t=2 -mono=instances/r3unsat_200.cnf $@
+    # Incremental SAT solving (via the JSON API, see test_incremental())
+    introduce_incremental_job entertainment08
+    mkdir -p $presetout
+    test 2 $(preset_options sat-incremental) -c=1 -t=2 -J=1 -incrementaltest -zero-only-logging=0 $@
+}
 
 if [ -z "$1" ] || [ "$1" == "-h" ] || [ "$1" == "--help" ]; then
-    echo "Usage: [nocleanup=1] [mpiimpl=<openmpi|mpich|...>] $0 [<mallob-option-overrides>] <test case> [<more test cases> ...]"
-    echo "Possible test cases: mono drysched sched osc stream inc manyinc incsched certunsat ontheflycheck oscontheflycheck all"
+    echo "Usage: [nocleanup=1] [testtimeout=<seconds per test, default 300>] [mpiimpl=<openmpi|mpich|...>] $0 [<mallob-option-overrides>] <test case> [<more test cases> ...]"
+    echo "nocleanup=1 retains the log of each successful test as _systest.<n>; a failed test's artifacts are always retained."
+    echo "Possible test cases: mono drysched sched osc stream inc manyinc incsched certunsat ontheflycheck oscontheflycheck presets satwithpre all"
     exit 0
 fi
 
@@ -214,6 +277,8 @@ while [ ! -z "$1" ]; do
             test_certified_unsat $progopts
             test_ontheflycheck $progopts
             test_oscillating_ontheflycheck $progopts
+            test_presets $progopts
+            test_satwithpre $progopts
             ;;
         mono)
             test_mono $progopts
@@ -247,6 +312,12 @@ while [ ! -z "$1" ]; do
             ;;
         ontheflycheck)
             test_ontheflycheck $progopts
+            ;;
+        presets)
+            test_presets $progopts
+            ;;
+        satwithpre)
+            test_satwithpre $progopts
             ;;
         -*)
             print_separator

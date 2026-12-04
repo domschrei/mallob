@@ -177,10 +177,12 @@ bool SolverThread::readFormula() {
 void SolverThread::appendRevision(int revision, RevisionData data) {
     {
         auto lock = _state_mutex.getLock();
-        _pending_formulae.emplace_back(
-            new SerializedFormulaParser(_logger, data.fLits, _solver.getSolverSetup().onTheFlyChecking
-                || _solver.getSolverSetup().trustedParserForced)
-        );
+        const auto& setup = _solver.getSolverSetup();
+        // The formula's signature is needed if this thread forwards the formula to an LRAT connector,
+        // including a model-checking connector of its own (e.g., for a solver without proof support).
+        const bool withSignature = setup.onTheFlyChecking || setup.owningModelCheckingLratConnector
+            || setup.trustedParserForced;
+        _pending_formulae.emplace_back(new SerializedFormulaParser(_logger, data.fLits, withSignature));
         if (_solver.getSolverSetup().globalId == 0)
             LOGGER(_logger, V4_VVER, "Received %i literals: %s\n", data.fLits->size(),
                 StringUtils::getSummary(*data.fLits, 10).c_str());

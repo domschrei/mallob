@@ -620,6 +620,7 @@ void Client::handleJobDone(MessageHandle& handle) {
     if (!_active_jobs.count(stats.jobId)) return; // user-side terminated in the meantime?
     JobDescription& desc = *_active_jobs[stats.jobId];
     if (desc.getRevision() > stats.revision) return; // revision obsolete!
+    if (isRevisionDone(stats.jobId, stats.revision)) return; // result already reported
 
     desc.getStatistics().usedWallclockSeconds = stats.usedWallclockSeconds;
     desc.getStatistics().usedCpuSeconds = stats.usedCpuSeconds;
@@ -641,6 +642,7 @@ void Client::handleSendJobResult(MessageHandle& handle) {
     JobDescription& desc = *descPtr;
 
     if (desc.getRevision() > revision) return; // revision obsolete!
+    if (isRevisionDone(jobId, revision)) return; // result already reported
     int surrogateId = desc.getAppConfiguration().map.count("__surrogate") ?
         desc.getAppConfiguration().fixedSizeEntryToInt("__surrogate") : 0;
     float timeOfParentTask = 0;
@@ -678,6 +680,12 @@ void Client::handleSendJobResultInternal(JobResult&& jobResult) {
     JobDescription* descPtr = getActiveJob(jobId);
     if (!descPtr) return; // user-side terminated in the meantime?
     JobDescription& desc = *descPtr;
+    // A result may have been reported for this revision in the meantime (e.g., UNKNOWN
+    // after an interrupt while this result was being received or post-processed).
+    if (isRevisionDone(jobId, revision)) {
+        LOG(V4_VVER, "Discard result of #%i rev. %i: revision already done\n", jobId, revision);
+        return;
+    }
 
     auto optTransformer = app_registry::getJobResultTransformer(desc.getApplicationId());
     if (optTransformer) optTransformer.value()(_params, jobResult);
@@ -787,6 +795,7 @@ void Client::handleAbort(MessageHandle& handle) {
     int rev = request[1];
     auto desc = getActiveJob(jobId);
     if (rev < desc->getRevision()) return;
+    if (isRevisionDone(jobId, rev)) return; // result already reported
 
     int surrogateId = desc->getAppConfiguration().map.count("__surrogate") ?
         desc->getAppConfiguration().fixedSizeEntryToInt("__surrogate") : 0;
@@ -845,6 +854,12 @@ void Client::finishJob(int jobId, bool hasIncrementalSuccessors) {
     }
 
     _incoming_job_cond_var.notify(); // waiting instance reader might be able to continue now
+}
+
+bool Client::isRevisionDone(int jobId, int revision) {
+    auto lock = _done_job_lock.getLock();
+    auto it = _done_jobs.find(jobId);
+    return it != _done_jobs.end() && it->second.revision >= revision;
 }
 
 JobDescription* Client::getActiveJob(int jobId) {

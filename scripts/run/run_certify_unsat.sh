@@ -6,12 +6,13 @@ if [ ! -z "$mpiimpl" ] && [ "$mpiimpl" != "openmpi" ]; then
 fi
 
 if [ -z $1 ]; then
-    echo "Usage: $0 [--no-cleanup|--np <num-procs>] <cnf-input> [<mallob-options>]"
+    echo "Usage: $0 [--no-cleanup|--np <num-procs>|--proof <proof-output-file>] <cnf-input> [<mallob-options>]"
 fi
 
 # Parse arguments
 cleanup=true
 numprocs=2
+p_mallob_proof="proof.lrat" # compressed combined proof output by Mallob
 input_cnf=""
 fwd_args=""
 while [ x"$1" != x ]; do
@@ -21,6 +22,9 @@ while [ x"$1" != x ]; do
     elif [ "$arg" == "--np" ]; then
         shift 1
         numprocs="$1"
+    elif [ "$arg" == "--proof" ]; then
+        shift 1
+        p_mallob_proof="$1"
     elif [ -z "$input_cnf" ]; then
         input_cnf="$arg"
     else
@@ -34,8 +38,6 @@ if [ -z "$input_cnf" ]; then
     echo "Provide a CNF file."
     exit 1
 fi
-
-p_mallob_proof="proof.lrat" # compressed combined proof output by Mallob
 
 ###############################################################################
 # Helper functions
@@ -69,14 +71,21 @@ function exec_and_measure_time() {
 starttime=$(date +%s.%N)
 
 # Clean up previous temporary files
-rm .mallob_result proof.lrat .timing.* 2>/dev/null
+rm "$p_mallob_proof" .timing.* 2>/dev/null
+mkdir -p "$(dirname "$p_mallob_proof")"
 
 # Stage I: Run Mallob
 logdir="certunsattest-$(date +%s)"
-exec_and_measure_time "mallob" mpirun -np $numprocs $MPIOPTS build/mallob -t=2 -mono=$input_cnf -log=$logdir -v=3 -proof=$p_mallob_proof -proof-dir=$logdir -uninvert-proof=0 $fwd_args
+mkdir -p $logdir
+exec_and_measure_time "mallob" mpirun -np $numprocs $MPIOPTS build/mallob -t=2 -mono=$input_cnf -log=$logdir -v=3 -proof=$p_mallob_proof -proof-dir=$logdir -uninvert-proof=0 $fwd_args | tee $logdir/mallob-output.txt
 
-# Extract Mallob's result from a file it wrote.
-result=$(cat .mallob_result 2>/dev/null || echo "0")
+# Extract Mallob's result from its output.
+result=0
+if grep -q "^s UNSATISFIABLE" $logdir/mallob-output.txt; then
+    result=20
+elif grep -q "^s SATISFIABLE" $logdir/mallob-output.txt; then
+    result=10
+fi
 
 if [ x"$result" == x"20" ] ; then
     # UNSAT found: Full proof pipeline in use
@@ -103,6 +112,6 @@ echo "TIMING total $elapsed"
 
 # Clean up this run's temporary files
 if $cleanup; then 
-    rm .mallob_result .timing.* 2>/dev/null
+    rm .timing.* 2>/dev/null
     rm -rf ./certunsattest-*/ 2>/dev/null
 fi

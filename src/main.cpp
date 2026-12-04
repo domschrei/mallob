@@ -155,7 +155,14 @@ void doMainProgram(MPI_Comm& commWorkers, MPI_Comm& commClients, Parameters& par
         if (params.timeLimit() > 0 && Timer::elapsedSecondsCached() > params.timeLimit())
             Terminator::setTerminating();
         if (Terminator::isTerminating(true)) {
-            distTerm.trigger(); // if not triggered already   
+            distTerm.trigger(); // if not triggered already
+            // Wait until the exit signal came down from rank 0 and was forwarded to this rank's
+            // children. Leaving earlier can make this rank miss the signal, leaving its children
+            // (and their subtrees) running forever.
+            while (!distTerm.confirmed()) {
+                MyMpi::getMessageQueue().advance();
+                if (params.sleepMicrosecs() > 0) usleep(params.sleepMicrosecs());
+            }
             break;
         }
 
