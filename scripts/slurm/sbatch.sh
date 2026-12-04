@@ -217,7 +217,7 @@ while is_enough_time_remaining; do
     -log=$globallogdir -tmp=$localtmpdir -comment-outputlogdir=$outputlogdir \
     -sro=${globallogdir}/processed-jobs.out \
     -trace-dir=${globallogdir}/ \
-    -ruoi=1 \
+    -ruoi=0 \
     -preprocess-config=$DS_ACTORFILE
     "
 
