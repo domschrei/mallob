@@ -1,0 +1,40 @@
+[
+    {
+        "id": "Mf",
+        "type": "MALLOBSAT",
+        "prerequisite": null,
+        "options": "-satsolver=l+[k]{23}",
+        "actorsBeingDisplaced": [],
+        "onlyStartIfPrerequisiteSimplified": false
+    },
+    {
+        "id": "S",
+        "type": "SATSUMA_EXT",
+        "prerequisite": null,
+        "actorsBeingDisplaced": [],
+        "onlyStartIfPrerequisiteSimplified": false
+    },
+    {
+        "id": "SMf",
+        "type": "MALLOBSAT",
+        "prerequisite": "S",
+        "options": "-satsolver=l+[k]{23}",
+        "actorsBeingDisplaced": ["Mf"],
+        "onlyStartIfPrerequisiteSimplified": true
+    },
+    {
+        "id": "SK",
+        "type": "KISSAT",
+        "prerequisite": "S",
+        "actorsBeingDisplaced": [],
+        "onlyStartIfPrerequisiteSimplified": false
+    },
+    {
+        "id": "SKM",
+        "type": "MALLOBSAT",
+        "prerequisite": "SK",
+        "options": "-satsolver=l+[k]{23}",
+        "actorsBeingDisplaced": ["Mf", "SMf"],
+        "onlyStartIfPrerequisiteSimplified": true
+    }
+]
