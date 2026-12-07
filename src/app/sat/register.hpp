@@ -16,7 +16,14 @@
 #include "util/params.hpp"
 #include "util/static_store.hpp"
 #include "util/sys/thread_pool.hpp"
+#include "app/sat/proof/gratchk_model_checker.hpp"
 #include <ios>
+
+// With real-time checking via the non-incremental ImpCake programs, which do not support
+// checking models, found models are checked with GRATchk at the client instead.
+inline bool checkModelsWithGratchk(const Parameters& params) {
+    return params.onTheFlyChecking() && !params.onTheFlyCheckIncremental() && params.onTheFlyCheckModel();
+}
 
 void register_mallob_app_sat() {
 
@@ -38,6 +45,9 @@ void register_mallob_app_sat() {
 #endif
 #if MALLOB_USE_MINISAT
     entry.copyrightInformation += "c Featuring Minisat by Niklas Een and Niklas Sörensson\n";
+#endif
+#if MALLOB_USE_GRATCHK
+    entry.copyrightInformation += "c Featuring GRATchk by Peter Lammich (verified model checking)\n";
 #endif
 
     entry.optionChecker = [](const Parameters& params, auto& vec) {
@@ -71,11 +81,12 @@ void register_mallob_app_sat() {
                 "and on-the-fly checking at the same time.\n"
             });
         }
-        if (params.onTheFlyChecking() && !params.onTheFlyCheckIncremental() && params.onTheFlyCheckModel()) {
+        if (checkModelsWithGratchk(params) && !GratchkModelChecker::isAvailable()) {
             vec.push_back({
                 &params.onTheFlyCheckModel,
-                "[ERROR] Checking models is currently unsupported for the non-incremental, "
-                "CakeML-based implementation of real-time checking (-otfci=0).\n"
+                "[ERROR] With the non-incremental, CakeML-based implementation of real-time "
+                "checking (-otfci=0), models are checked with GRATchk, which was not found. "
+                "Build Mallob with -DMALLOB_BUILD_GRATCHK=1 or disable model checking (-otfcm=0).\n"
             });
         }
 
@@ -102,6 +113,8 @@ void register_mallob_app_sat() {
         }
         if (params.palRup() && !files.empty()) // could be empty if started from preprocessing actor
             StaticStore<std::string>::insert("cnf-#" + std::to_string(desc.getId()), files[0]);
+        if (checkModelsWithGratchk(params) && !files.empty())
+            StaticStore<std::string>::insert("gratchk-cnf-#" + std::to_string(desc.getId()), files[0]);
         return res;
     };
 
@@ -140,6 +153,16 @@ void register_mallob_app_sat() {
     };
 
     entry.epilog = [](const Parameters& params, const JobResult& result) {
+        // Formally verified checking of a found model (real-time checking with ImpCake)
+        auto gratchkCnfPathOpt = StaticStore<std::string>::extractMaybe("gratchk-cnf-#" + std::to_string(result.id));
+        if (gratchkCnfPathOpt.has_value() && result.result == SAT) {
+            auto model = result.copySolution();
+            Witness::extractWitnessFromSolutionVector(model); // strip witness data, if any
+            bool verified = GratchkModelChecker::check(result.id, gratchkCnfPathOpt.value(), model);
+            // Mark the result to be withheld (see jobResultTransformer)
+            if (!verified) StaticStore<bool>::insert("gratchk-rejected-#" + std::to_string(result.id), true);
+        }
+
         auto cnfPathOpt = StaticStore<std::string>::extractMaybe("cnf-#" + std::to_string(result.id));
         if (cnfPathOpt.has_value() && params.palRupCheck() && result.result == UNSAT) {
             auto cnfPath = cnfPathOpt.value();
@@ -158,6 +181,15 @@ void register_mallob_app_sat() {
     };
 
     entry.jobResultTransformer = [](const Parameters& params, JobResult& res) {
+        // Withhold a model which GRATchk rejected: report UNKNOWN without a solution instead.
+        if (StaticStore<bool>::extractMaybe("gratchk-rejected-#" + std::to_string(res.id)).has_value()) {
+            LOG(V0_CRIT, "[ERROR] Withholding SAT result of #%i rev. %i: model rejected by GRATchk\n",
+                res.id, res.revision);
+            res.result = 0; // UNKNOWN
+            int noSolution;
+            res.setSolutionToSerialize(&noSolution, 0);
+            return;
+        }
         auto sol = res.copySolution();
         Witness w = Witness::extractWitnessFromSolutionVector(sol);
         res.setSolutionToSerialize(sol.data(), sol.size());

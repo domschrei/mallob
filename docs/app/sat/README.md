@@ -49,6 +49,8 @@ Proof production can be costly and bottlenecked by the I/O bandwidth of the sing
 
 To enable the setup involving the latest, incremental ImpCheck (which is also more efficient than original ImpCheck), execute the command chain fetching and building ImpCheck in [`scripts/setup/sat-setup.sh`](../scripts/setup/sat-setup.sh). Then use Mallob's option `-otfc=1` (without any `-proof*` options) to enable on-the-fly checking and `-otfci=1` to ensure that Mallob expects the _incremental_ ImpCheck programs. Again, only CaDiCaL is supported for UNSAT whereas any solver can be employed for boosting satisfying assignments. By default, found satisfying assignments are also validated, which can be disabled via `-otfcm=0`.
 
+With `-otfci=0`, Mallob instead uses ImpCake, the formally verified (CakeML-based) non-incremental version of ImpCheck, which only validates UNSAT results. In this case, a found satisfying assignment is checked at the client process with [GRATchk](https://www21.in.tum.de/~lammich/grat/) by Peter Lammich, which is formally verified in Isabelle/HOL. This requires the input formula to be a plain, uncompressed CNF file present at the client. A successful check is reported as `GRATCHK #<jobid> VERIFIED SAT`; if GRATchk rejects a model, Mallob logs an `[ERROR]` line and withholds the result, i.e., reports `s UNKNOWN` without a model. Disable this check via `-otfcm=0`.
+
 Let's assume you get the following output from a proof checking process:
 ```
 c 0.059 0 <Reader> [T] Initialized job #230 {instances/r3unsat_300.cnf} in 0.004s: size 5127

@@ -68,6 +68,22 @@ if(NOT MALLOB_BUILD_IMPCHECK EQUAL 0)
     )
     add_custom_target(dep_impcake DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/impcake_confirm)
     set(MALLOB_CORE_DEPS ${MALLOB_CORE_DEPS} dep_impcake CACHE INTERNAL "")
+
+    # Verified checker for satisfying assignments (GRATchk), used to check models
+    # found during real-time checking with ImpCake (-otfc=1 -otfci=0 -otfcm=1).
+    if(NOT MALLOB_BUILD_GRATCHK EQUAL 0)
+        add_definitions(-DMALLOB_USE_GRATCHK=1)
+        message("* Registering dependency GRATchk (verified model checker)")
+        add_custom_command(
+            OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/gratchk
+            COMMAND bash fetch-and-build.sh ${CMAKE_CURRENT_BINARY_DIR}
+            DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/lib/gratchk/
+            WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/lib/gratchk/
+            COMMENT "Building dependency GRATchk"
+        )
+        add_custom_target(dep_gratchk DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/gratchk)
+        set(MALLOB_CORE_DEPS ${MALLOB_CORE_DEPS} dep_gratchk CACHE INTERNAL "")
+    endif()
 endif()
 
 
@@ -114,4 +130,7 @@ new_test(distributed_file_merger "${BASE_INCLUDES}" mallob_corepluscomm)
 new_test(solver_portfolio_config "${BASE_INCLUDES}" mallob_sat_subproc)
 if(NOT MALLOB_USE_TASSAT EQUAL 0)
     new_test(tassat "${BASE_INCLUDES}" mallob_sat_subproc)
+endif()
+if(NOT MALLOB_BUILD_IMPCHECK EQUAL 0 AND NOT MALLOB_BUILD_GRATCHK EQUAL 0)
+    new_test(gratchk_model_checker "${BASE_INCLUDES}" mallob_corepluscomm)
 endif()

@@ -199,7 +199,8 @@ private:
             setup.jobname = _name + ".int";
             setup.isJobIncremental = true; // always use incremental SAT here (smallest overhead)
             setup.onTheFlyChecking = _params.onTheFlyChecking();
-            setup.onTheFlyCheckModel = _params.onTheFlyChecking() && _params.onTheFlyCheckModel();
+            setup.onTheFlyCheckModel = _params.onTheFlyChecking() && _params.onTheFlyCheckModel()
+                && _params.onTheFlyCheckIncremental();
             setup.incrementalImpCheck = _params.onTheFlyCheckIncremental();
             auto internalProcessor = new InternalSatJobStreamProcessor(
                 setup, _stream->stream.getSynchronizer(), _params.trivialSolverType() == 0 ?

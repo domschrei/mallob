@@ -286,7 +286,10 @@ SatEngine::SatEngine(const Parameters& params, const SatProcessConfig& config, L
 		setup.doIncrementalSolving = (setup.isJobIncremental || params.enumerateModels()) && item.incremental;
 		setup.certifiedUnsat = item.outputProof && (params.proofOutputFile.isSet() || params.onTheFlyChecking() || _params.palRup());
 		setup.onTheFlyChecking = setup.certifiedUnsat && params.onTheFlyChecking();
-		setup.onTheFlyCheckModel = params.onTheFlyChecking() && params.onTheFlyCheckModel();
+		// Models are checked within the solver processes only with the incremental ImpCheck programs;
+		// with ImpCake (-otfci=0), GRATchk checks models at the client (see app/sat/register.hpp).
+		setup.onTheFlyCheckModel = params.onTheFlyChecking() && params.onTheFlyCheckModel()
+			&& params.onTheFlyCheckIncremental();
 		setup.incrementalImpCheck = params.onTheFlyCheckIncremental();
 		setup.usePalRupFormat = params.palRup();
 		setup.outputBinaryPalRup = params.palRupBinary();

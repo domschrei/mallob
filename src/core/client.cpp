@@ -689,6 +689,7 @@ void Client::handleSendJobResultInternal(JobResult&& jobResult) {
 
     auto optTransformer = app_registry::getJobResultTransformer(desc.getApplicationId());
     if (optTransformer) optTransformer.value()(_params, jobResult);
+    resultCode = jobResult.result; // may have been changed by the transformer
 
     std::string resultCodeString = "UNKNOWN";
     if (resultCode == RESULT_SAT) resultCodeString = "SATISFIABLE";

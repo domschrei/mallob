@@ -173,8 +173,8 @@ function test_certified_unsat() {
     test_cert_unsat 8 instances/r3unsat_250.cnf -assertresult=UNSAT -t=2 $@
 }
 
-# Note: The on-the-fly checking tests use the incremental ImpCheck programs (-otfci=1)
-# since the verified ImpCake programs (-otfci=0) do not support model checking (-otfcm=1).
+# On-the-fly checking with the incremental ImpCheck programs (-otfci=1), which also check
+# models, and with the verified ImpCake programs (-otfci=0), where GRATchk checks models.
 function test_ontheflycheck() {
     announce_suite ontheflycheck
 
@@ -192,6 +192,17 @@ function test_ontheflycheck() {
         test 1 -t=8 -mono=$instancefile -otfc=1 -otfci=1 -satsolver='ck+l+(c)*' -assertresult=VUNSAT $@
         test 4 -t=4 -mono=$instancefile -otfc=1 -otfci=1 -satsolver='ck+l+(c)*' -assertresult=VUNSAT $@
     done
+
+    if [ ! -f build/impcake_parse -o ! -f build/impcake_check -o ! -f build/impcake_confirm -o ! -f build/gratchk ]; then
+        error "ImpCake executable(s) (impcake_*) or GRATchk not present at ./build/ - cannot run this test."
+    fi
+
+    instancefile="instances/r3sat_200.cnf"
+    test 1 -t=8 -mono=$instancefile -otfc=1 -otfci=0 -satsolver='ck+l+(c)*' -assertresult=VSAT $@
+    test 4 -t=4 -mono=$instancefile -otfc=1 -otfci=0 -satsolver='ck+l+(c)*' -assertresult=VSAT $@
+    instancefile="instances/r3unsat_200.cnf"
+    test 1 -t=8 -mono=$instancefile -otfc=1 -otfci=0 -satsolver='ck+l+(c)*' -assertresult=VUNSAT $@
+    test 4 -t=4 -mono=$instancefile -otfc=1 -otfci=0 -satsolver='ck+l+(c)*' -assertresult=VUNSAT $@
 }
 
 # Tests of the presets in config/presets/ that involve the SATWITHPRE application

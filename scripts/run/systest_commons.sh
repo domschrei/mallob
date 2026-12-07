@@ -178,7 +178,30 @@ function check() {
     if grep -q "assertresult=UNSAT" _systest && ! grep -q "found result UNSAT" _systest ; then
         error "Expected result UNSAT was not found."
     fi
-    if grep -qE "assertresult=V(UN)?SAT" _systest; then
+    if grep -qE "assertresult=VSAT" _systest && grep -q -- "-otfci=0" _systest; then
+        # On-the-fly checking with ImpCake: models are verified by GRATchk at the client
+        if ! grep -q "^s SATISFIABLE" _systest; then
+            error "Expected result SATISFIABLE was not found."
+        fi
+        if ! grep -qE "GRATCHK #[0-9]+ VERIFIED SAT" _systest; then
+            error "SATISFIABLE was not verified by GRATchk."
+        fi
+    elif grep -qE "assertresult=VUNSAT" _systest && grep -q -- "-otfci=0" _systest; then
+        # On-the-fly checking with ImpCake: confirm the reported fingerprint with ImpCake's confirmer
+        if ! grep -q "^s UNSATISFIABLE" _systest; then
+            error "Expected result UNSATISFIABLE was not found."
+        fi
+        sig=$(grep -oE "IMPCHK_CONFIRM [0-9]+ 20 [0-9a-f]{32}" _systest|head -1|awk '{print $4}')
+        keyseed=$(grep -oE "\-key-seed=[0-9]+" _systest|head -1)
+        if [ -z "$sig" ] || [ -z "$keyseed" ]; then
+            error "No fingerprint (IMPCHK_CONFIRM) reported for result 20."
+        fi
+        input=$(head -1 _systest|grep -oE "\-mono=[^ ]+"|sed 's/-mono=//')
+        build/impcake_confirm $keyseed -formula=$input -result=20 -sig=$sig >> _systest 2>&1
+        if ! grep -q "^s VERIFIED UNSATISFIABLE" _systest; then
+            error "UNSATISFIABLE was not properly verified."
+        fi
+    elif grep -qE "assertresult=V(UN)?SAT" _systest; then
         # On-the-fly checking: confirm the checker's fingerprint of the result with ImpCheck's
         # confirmer, using a witness file built from the reported IMPCHK_CONFIRM line
         if grep -q "assertresult=VSAT" _systest; then res=10; resstr=SATISFIABLE; else res=20; resstr=UNSATISFIABLE; fi
