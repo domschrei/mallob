@@ -48,23 +48,32 @@ struct Witness : public Serializable {
         sol.push_back(wPacked.size());
         sol.push_back(INT32_MAX);
     }
-    static Witness extractWitnessFromSolutionVector(std::vector<int>& sol) {
+
+    // Read the witness appended to the solution vector (if any) without modifying the vector.
+    // If a witness is found and sizeWithoutWitness is provided, it is set to the size
+    // the solution vector has without the witness.
+    static Witness readWitnessFromSolutionVector(const std::vector<int>& sol, size_t* sizeWithoutWitness = nullptr) {
         Witness w;
-        if (sol.empty() || sol.back() != INT32_MAX) return w;
-        sol.pop_back(); // INT32_MAX
-        if (sol.empty()) return w;
-        int packedWitnessSizeBytes = sol.back();
-        sol.pop_back(); // size
-        assert(sol.size() >= 1 + packedWitnessSizeBytes / sizeof(int));
-        int solBeginWitness = sol.size() - packedWitnessSizeBytes / sizeof(int);
+        // Layout: ... INT32_MAX <packed witness> <packed size in bytes> INT32_MAX
+        if (sol.size() < 2 || sol.back() != INT32_MAX) return w;
+        int packedWitnessSizeBytes = sol[sol.size()-2];
+        size_t packedWitnessSizeInts = packedWitnessSizeBytes / sizeof(int);
+        assert(sol.size() >= 3 + packedWitnessSizeInts);
+        size_t solBeginWitness = sol.size() - 2 - packedWitnessSizeInts;
         assert(sol[solBeginWitness-1] == INT32_MAX);
         std::vector<uint8_t> packed(
-            (uint8_t*) (sol.data()+solBeginWitness),
-            (uint8_t*) (sol.data()+sol.size())
+            (const uint8_t*) (sol.data()+solBeginWitness),
+            (const uint8_t*) (sol.data()+solBeginWitness+packedWitnessSizeInts)
         );
-        assert(packed.size() == packedWitnessSizeBytes || log_return_false("%i != %i\n", packed.size(), packedWitnessSizeBytes));
         w.deserialize(packed);
-        sol.resize(solBeginWitness - 1); // also remove INT32_MAX before witness begins
+        if (sizeWithoutWitness) *sizeWithoutWitness = solBeginWitness - 1; // also omit INT32_MAX before witness
+        return w;
+    }
+    // Read the witness appended to the solution vector (if any) and remove it from the vector.
+    static Witness extractWitnessFromSolutionVector(std::vector<int>& sol) {
+        size_t sizeWithoutWitness = sol.size();
+        Witness w = readWitnessFromSolutionVector(sol, &sizeWithoutWitness);
+        sol.resize(sizeWithoutWitness);
         return w;
     }
 };

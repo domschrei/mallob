@@ -81,6 +81,13 @@ void register_mallob_app_sat() {
                 "and on-the-fly checking at the same time.\n"
             });
         }
+        if (params.onTheFlyChecking() && params.onTheFlyCheckModel() && params.enumerateModels()) {
+            vec.push_back({
+                &params.enumerateModels,
+                "[ERROR] Enumerated models are not checked; model enumeration (-enum) is incompatible "
+                "with on-the-fly checking of models (-otfc=1 -otfcm=1).\n"
+            });
+        }
         if (checkModelsWithGratchk(params) && !GratchkModelChecker::isAvailable()) {
             vec.push_back({
                 &params.onTheFlyCheckModel,

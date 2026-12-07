@@ -335,7 +335,13 @@ private:
             bool ok = _checker.accept(op, res, sig, cidx);
             if (!ok || op.isTermination()) break; // terminated
             if (!res) {
-                continue; // error in checker - nonetheless, wait for proper termination
+                // error in checker - nonetheless, wait for proper termination
+                if (op.isUnsatValidation() || op.isSatValidation()) {
+                    // The result was rejected: conclude the revision *without* a witness,
+                    // so that waiting solver threads do not report the result.
+                    _last_concluded_rev = std::max(_last_concluded_rev.load(), (int) _accepted_revision);
+                }
+                continue;
             }
             //LOG(V2_INFO, "PROOF> accept (%i) %s\n", (int)res, op.toStr().c_str());
             if (op.isDerivation()) {

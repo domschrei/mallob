@@ -9,6 +9,7 @@
 #include <vector>
 #include <memory>
 #include "app/sat/data/clause_metadata.hpp"
+#include "app/sat/proof/witness.hpp"
 #include "app/sat/job/inplace_sharing_aggregation.hpp"
 #include "util/assert.hpp"
 
@@ -334,6 +335,14 @@ private:
 
                 std::vector<int> solutionVec = result.extractSolution();
                 int solutionRevision = result.revision;
+                if (result.result == SAT && !hasCheckedModel(solutionVec)) {
+                    // On-the-fly checking of models within ImpCheck is enabled, but this model
+                    // was not validated by ImpCheck: do not report it.
+                    LOGGER(_log, V0_CRIT, "[ERROR] Withholding SAT result of rev. %i: model not validated by ImpCheck\n",
+                        solutionRevision);
+                    lastSolvedRevision = solutionRevision;
+                    continue;
+                }
                 int winningInstance = result.winningInstanceId;
                 unsigned long globalStartOfSuccessEpoch = result.globalStartOfSuccessEpoch;
 
@@ -353,6 +362,15 @@ private:
         abort(); // should be unreachable
 
         // Shared memory will be cleaned up by the parent process.
+    }
+
+    // With on-the-fly checking of models within (incremental) ImpCheck, a model may only be
+    // reported if it carries the witness which ImpCheck produced upon validating it.
+    bool hasCheckedModel(const std::vector<int>& solution) const {
+        if (!_params.onTheFlyChecking() || !_params.onTheFlyCheckIncremental() || !_params.onTheFlyCheckModel())
+            return true; // no checking of models within the solver process expected
+        Witness w = Witness::readWitnessFromSolutionVector(solution);
+        return w.valid() && w.result == SAT;
     }
 
     bool checkTerminate(SatEngine& engine, bool force, int exitStatus = 0, std::function<void()> cbAtForcedExit = [](){}) {

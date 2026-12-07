@@ -33,6 +33,12 @@ void register_mallob_app_incsat() {
                 "Non-incremental SAT app must be SAT or SATWITHPRE."
             });
         }
+        if (params.onTheFlyChecking() && params.internalStreamProcessor() && params.trivialSolverType() == 0) {
+            vec.push_back({&params.trivialSolverType,
+                "The internal MiniSat stream processor (-tst=0) does not support on-the-fly checking (-otfc=1); "
+                "use CaDiCaL (-tst=1) or disable the internal stream processor (-isp=0)."
+            });
+        }
         return vec.empty(); // all good?
     };
 

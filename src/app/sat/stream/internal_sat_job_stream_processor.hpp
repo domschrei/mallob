@@ -116,7 +116,7 @@ public:
                 // Whether or not this was successful (another thread might have been earlier),
                 // wait until SAT was validated.
                 while (!_lrat->checkForConclusion(_internal_rev) && !_terminator(_current_rev)) {usleep(1000);}
-                if (_terminator(_current_rev)) res = 0;
+                if (_terminator(_current_rev) || !hasValidWitness(SAT)) res = 0;
             }
         }
         if (res == 20) {
@@ -128,13 +128,23 @@ public:
                 assert(id != 0);
                 _lrat->push(LratOp(id, failedVec.data(), failedVec.size()), true, _internal_rev);
                 while (!_lrat->checkForConclusion(_internal_rev) && !_terminator(_current_rev)) {usleep(1000);}
-                if (_terminator(_current_rev)) res = 0;
+                if (_terminator(_current_rev) || !hasValidWitness(UNSAT)) res = 0;
             }
             solution = std::move(failedVec);
         }
         bool winner = concludeRevision(task.rev, res, std::move(solution));
         if (winner) LOG(V3_VERB, "%s rev. %i won with res=%i\n", _name.c_str(), task.rev, res);
         _pending = false;
+    }
+
+    // Whether the checker validated the result of the current revision (and not, e.g., rejected it).
+    // To be called only after the revision has concluded.
+    bool hasValidWitness(int resultCode) {
+        Witness w = _lrat->waitForConclusion(_internal_rev); // returns immediately
+        if (w.valid() && w.result == resultCode) return true;
+        LOG(V0_CRIT, "[ERROR] %s result %i for rev. %i not validated by ImpCheck - withholding it\n",
+            _name.c_str(), resultCode, _internal_rev);
+        return false;
     }
 
     void forwardAsyncRedundantClauses(std::vector<int>& clauseBuf) override {
