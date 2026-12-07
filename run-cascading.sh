@@ -3,7 +3,7 @@
 
 OUT_DIR=$HOME/PhD/logsntraces/
 
-INST="$HOME/PhD/instances/sat-and-minisat1m/0225fa9581c622e5abbc8497a97edf4e-fla-qhid-360-4.cnf.xz"
+# INST="$HOME/PhD/instances/sat-and-minisat1m/0225fa9581c622e5abbc8497a97edf4e-fla-qhid-360-4.cnf.xz"
 # INST="$HOME/PhD/instances/sat-and-minisat1m/01d037bf22a943430790eedd667f415e-60-128351.cnf.xz"
 # INST="$HOME/PhD/instances/sat-and-minisat1m/000a41cdca43be89ed62ea3abf2d0b64-snw_13_9_pre.cnf.xz"
 # INST="$HOME/PhD/instances/sat-and-minisat1m/00847fca81490df01b9e239fd6027378-bench_1614.smt2.cnf.xz" #28sec SAT
@@ -27,6 +27,8 @@ INST="$HOME/PhD/instances/sat-and-minisat1m/0225fa9581c622e5abbc8497a97edf4e-fla
 # INST="$HOME/PhD/instances/sat25/0a8a4c28d27228e954354ea0a6e7f16c-sum_of_three_cubes_42_known_representation.cnf.xz"
 # INST="$HOME/PhD/instances/sat25/1c30806c5aa9cd54bf823c20fa078243-oddball_26_5_ttf.normalised.cnf.xz"
 # INST="$HOME/PhD/instances/sat25/9a839badecb20dcf505ec79eedd3753a-anbul-dated-5-15-u.cnf.xz"
+#
+INST="$HOME/PhD/instances/sat26/d9fe50de72fb34ea94518c32d8f3077c-hitag2-7-60-0-0xe8fa35372ed37e2-80.cnf.xz"
 
 # INST="$HOME/PhD/instances/sat-and-minisat1m/00be590675417eba2bb2585790ac392d-iso-brn008.shuffled-as.sat05-2933.cnf.xz" #good quick mix
 # INST="$HOME/PhD/instances/sat23/28e45a3e488ddac73b6116cc6f3e67e0-g2-T99.2.0.cnf" #big CCC
@@ -51,10 +53,10 @@ FLAGS=(
  -tmp=$OUT_DIR/tmp/
  -mono-app=SATWITHPRE 
  -satsolver=k_
- -preprocess-config=config/satwithpre/actors12/M_SM.json
+ -preprocess-config=config/satwithpre/actors123/M_KM_SKM.json
  -sat-config-dirs=config/sat/base/
  -sat-config-files=config/sat/sweeper-longer.json
- -v=3
+ -v=2
  -cjc=1
  -spl=4
  -ems=0

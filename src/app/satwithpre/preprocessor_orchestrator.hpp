@@ -84,11 +84,17 @@ public:
                 // check prerequisites
                 if (actor.prerequisite && actor.prerequisite->state != ActorContext::FINISHED)
                     continue; // prerequisite not done yet - skip for now
-                // never initialize an actor whose prerequisite didn't lead to a required simplification
-                if (actor.prerequisite && actor.onlyStartIfPrerequisiteSimplified && actor.prerequisite->result != SatPreprocessActor::SIMPLIFIED) {
-                    actor.state = ActorContext::FINISHED;
-                    actor.result = SatPreprocessActor::NONE;
-                    continue;
+
+                // never initialize an actor whose prerequisite didn't lead to a required simplification,
+                // or whose prerequisite was itself already skipped
+                if (actor.prerequisite) {
+                    if ((actor.onlyStartIfPrerequisiteSimplified && actor.prerequisite->result != SatPreprocessActor::SIMPLIFIED)
+                        ||  actor.prerequisite->result == SatPreprocessActor::NONE) {
+                        actor.state = ActorContext::FINISHED;
+                        actor.result = SatPreprocessActor::NONE;
+                        LOG(V2_INFO, "SATWP %s skipped, because prereq didn't simplify or was itself skipped (%s) \n", actor.getId(), actor.prerequisite->getId());
+                        continue;
+                    }
                 }
                 // was the actor displaced before we even started it? -> mark as done immediately
                 if (actor.timeOfSignalledDisplacement > 0) {
@@ -165,6 +171,8 @@ public:
                     LOG(V2_INFO, "SATWP %s input formula modification took %f s \n", actor.getId(), t1 - t0);
                 }
 
+                if (actor.prerequisite)
+                    LOG(V2_INFO, "SATWP %s sees finished prerequisite %s \n", actor.getId(), actor.prerequisite->getId());
                 LOG(V2_INFO, "SATWP %s reads VARS %i \n", actor.getId(),  formula->at(formula->size() - 2));
                 LOG(V2_INFO, "SATWP %s reads CLAUSES %i \n", actor.getId(),  formula->at(formula->size() - 1));
 
