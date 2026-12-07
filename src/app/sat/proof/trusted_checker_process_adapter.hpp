@@ -186,12 +186,12 @@ private:
         UNLOCKED_IO(fflush)(_f_directives);
     }
     inline bool acceptBeginLoad(u32& cidx) {
-        if (!awaitResponse()) {
-            handleError("Begin load not accepted");
-            return false;
-        }
+        bool ok = awaitResponse();
+        // Read the full response even if the operation was not accepted:
+        // the checker writes it in either case, and the feedback stream must stay in sync.
         if (_incremental) cidx = _io.readUint(_f_feedback);
-        return true;
+        if (!ok) handleError("Begin load not accepted");
+        return ok;
     }
 
     inline void submitLoad(const int* fData, size_t fSize) {
@@ -228,15 +228,14 @@ private:
         _io.writeChar(data.glue>0 ? 1 : 0, _f_directives);
     }
     inline bool acceptProduceClause(u8* sig, u32& cidx) {
-        if (!awaitResponse()) {
-            handleError("Clause derivation not accepted");
-            return false;
-        }
+        bool ok = awaitResponse();
+        // Read the full response even if the operation was not accepted (see acceptBeginLoad)
         if (sig) {
             _io.readSignature(sig, _f_feedback);
             if (_incremental) cidx = _io.readUint(_f_feedback);
         }
-        return true;
+        if (!ok) handleError("Clause derivation not accepted");
+        return ok;
     }
 
     inline void submitImportClause(const LratOp::LratOpData::LratOpDataImport& data) {
@@ -280,14 +279,12 @@ private:
         UNLOCKED_IO(fflush)(_f_directives);
     }
     inline bool acceptValidateUnsat(u8* sig, u32& cidx) {
-        if (!awaitResponse()) {
-            handleError("UNSAT NOT valid");
-            return false;
-        }
+        bool ok = awaitResponse();
+        // Read the full response even if the operation was not accepted (see acceptBeginLoad)
         _io.readSignature(sig, _f_feedback);
         if (_incremental) cidx = _io.readUint(_f_feedback);
-        //auto str = Logger::dataToHexStr(sig, SIG_SIZE_BYTES);
-        return true;
+        if (!ok) handleError("UNSAT NOT valid");
+        return ok;
     }
 
     inline void submitValidateSat(const LratOp::LratOpData::LratOpDataConcludeSat& data) {
@@ -298,14 +295,12 @@ private:
         UNLOCKED_IO(fflush)(_f_directives);
     }
     inline bool acceptValidateSat(u8* sig, u32& cidx) {
-        if (!awaitResponse()) {
-            handleError("SAT NOT valid");
-            return false;
-        }
+        bool ok = awaitResponse();
+        // Read the full response even if the operation was not accepted (see acceptBeginLoad)
         _io.readSignature(sig, _f_feedback);
         if (_incremental) cidx = _io.readUint(_f_feedback);
-        //auto str = Logger::dataToHexStr(sig, SIG_SIZE_BYTES);
-        return true;
+        if (!ok) handleError("SAT NOT valid");
+        return ok;
     }
 
     inline void submitTerminate() {
