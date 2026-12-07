@@ -4,12 +4,12 @@
 OUT_DIR=$HOME/PhD/logsntraces/
 
 INST="$HOME/PhD/instances/sat-and-minisat1m/0225fa9581c622e5abbc8497a97edf4e-fla-qhid-360-4.cnf.xz"
-INST="$HOME/PhD/instances/sat-and-minisat1m/01d037bf22a943430790eedd667f415e-60-128351.cnf.xz"
-INST="$HOME/PhD/instances/sat-and-minisat1m/000a41cdca43be89ed62ea3abf2d0b64-snw_13_9_pre.cnf.xz"
-INST="$HOME/PhD/instances/sat-and-minisat1m/00847fca81490df01b9e239fd6027378-bench_1614.smt2.cnf.xz" #28sec SAT
+# INST="$HOME/PhD/instances/sat-and-minisat1m/01d037bf22a943430790eedd667f415e-60-128351.cnf.xz"
+# INST="$HOME/PhD/instances/sat-and-minisat1m/000a41cdca43be89ed62ea3abf2d0b64-snw_13_9_pre.cnf.xz"
+# INST="$HOME/PhD/instances/sat-and-minisat1m/00847fca81490df01b9e239fd6027378-bench_1614.smt2.cnf.xz" #28sec SAT
 
 # difficult "multiplier-circuit-miters" from yalun
-INST="$HOME/PhD/instances/sat26/6ad453d6174581d982c4e75e37a38d79-dobdm_14_1.sanitized.cnf.xz"  #smallest of those from yalun
+# INST="$HOME/PhD/instances/sat26/6ad453d6174581d982c4e75e37a38d79-dobdm_14_1.sanitized.cnf.xz"  #smallest of those from yalun
 
 #SweepResult assertions
 # INST="$HOME/PhD/instances/sat26/9fbe200523c648000d71b2c739093aa2-adv_gc_n100_k13_UNSAT_s42.sanitized.cnf.xz"
@@ -51,7 +51,7 @@ FLAGS=(
  -tmp=$OUT_DIR/tmp/
  -mono-app=SATWITHPRE 
  -satsolver=k_
- -preprocess-config=config/satwithpre/actors_KEM.json
+ -preprocess-config=config/satwithpre/actors12/M_SM.json
  -sat-config-dirs=config/sat/base/
  -sat-config-files=config/sat/sweeper-longer.json
  -v=3

@@ -118,6 +118,7 @@ public:
                             }
                         }
                     }
+                    // Need to wait for the suppliers to end, to get to their units
                     bool suppliersReady = true;
                     for (auto *supplier : actor.actorsSupplyingUnits) {
                        if (supplier->state != ActorContext::FINISHED) {
@@ -127,7 +128,7 @@ public:
                     if (!suppliersReady)
                         continue;
 
-                    // All supplying actors provided their units
+                    // Get the units from the suppliers
                     for (auto *supplier : actor.actorsSupplyingUnits) {
                         if (!supplier->actor) continue; // finished without ever being launched
                         auto &source = supplier->actor->getFoundUnits();
@@ -164,6 +165,8 @@ public:
                     LOG(V2_INFO, "SATWP %s input formula modification took %f s \n", actor.getId(), t1 - t0);
                 }
 
+                LOG(V2_INFO, "SATWP %s reads VARS %i \n", actor.getId(),  formula->at(formula->size() - 2));
+                LOG(V2_INFO, "SATWP %s reads CLAUSES %i \n", actor.getId(),  formula->at(formula->size() - 1));
 
                 auto name = std::to_string(actorIdx) + ":";
                 if (!actor.groupId.empty()) actor.groupId = "#" + std::to_string(_desc.getId()) + ":" + actor.groupId;

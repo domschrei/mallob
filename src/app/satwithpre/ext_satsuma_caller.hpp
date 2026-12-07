@@ -146,6 +146,13 @@ private:
         LOG(V4_VVER, "%s Forwarded %lu lits to Satsuma\n", getName(), _input_cnf->size()-2);
     }
 
+    static int firstValueAfterEq(const std::string& s) {
+        std::size_t pos = s.find('=');
+        if (pos == std::string::npos)
+            throw std::runtime_error("no '=' found");
+        return std::stoi(s.substr(pos + 1));   // throws std::invalid_argument if no number follows
+    }
+
     void readPreprocessedFormula() {
 
         LOG(V4_VVER, "%s opening results pipe\n", getName());
@@ -182,6 +189,28 @@ private:
         ifs.close();
         _simplification_achieved = (nbVars != _orig_nb_vars || nbClauses != _orig_nb_cls
             || _output_cnf.size() != _input_cnf->size());
+
+        if (_params.logDirectory.isSet() && _params.preprocessSolverDeterminesSimplification()) {
+            std::string satsuma_logfile = _params.logDirectory() + "/satsuma.txt";
+            std::ifstream ifs_logfile(satsuma_logfile.c_str());
+            std::string logline;
+            int symm_units = 0;
+            int symm_binary = 0;
+            while (std::getline(ifs_logfile, logline)) {
+                if (logline.find("c symmetry_units") != std::string::npos) {
+                    symm_units = firstValueAfterEq(logline);
+                    LOG(V2_INFO, "Satsuma found symm_units %i\n", symm_units);
+                }
+                if (logline.find("c symmetry_binary") != std::string::npos) {
+                    symm_binary = firstValueAfterEq(logline);
+                    LOG(V2_INFO, "Satsuma found symm_binary %i\n", symm_binary);
+                }
+                // LOG(V2_INFO, "NOW READING FROM SATSUMA.TXT: %s\n", logline.c_str());
+            }
+            // Overwrite the previous rough decision on whether simplification was achived
+            // with the more detailed information from satsuma itself
+            _simplification_achieved = (symm_units > 0 || symm_binary > 0);
+        }
         LOG(V4_VVER, "%s Received %i lits from Satsuma; simplification: %s\n", getName(), outputLits,
             _simplification_achieved ? "yes" : "no");
     }
