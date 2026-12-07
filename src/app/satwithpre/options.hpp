@@ -21,5 +21,5 @@ OPT_STRING(preprocessConfig, "preprocess-config", "", "config/satwithpre/actors_
     "JSON file to configure the cascading preprocessing actors")
 OPT_STRING(preprocessLogDir, "preprocess-log", "", "", "Directory to log preprocessor formulas and models to")
 OPT_BOOL(preprocessStreamUnits, "psu", "preprocess-stream-units", false, "A MallobSAT actor streams its units continously to the orchestrator")
-OPT_BOOL(preprocessSolverDeterminesSimplification, "psds", "preprocess-stream-units", false, "A MallobSAT actor streams its units continously to the orchestrator")
+OPT_BOOL(preprocessSolverDeterminesSimplification, "psds", "preprocess-solver-determines-simplification", false, "A preprocessing actor (most notably Satsuma) decides via its internal metrics whether it actually simplified the formula")
 
