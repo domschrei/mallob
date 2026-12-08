@@ -29,6 +29,7 @@ OUT_DIR=$HOME/PhD/logsntraces/
 # INST="$HOME/PhD/instances/sat25/9a839badecb20dcf505ec79eedd3753a-anbul-dated-5-15-u.cnf.xz"
 #
 INST="$HOME/PhD/instances/sat26/d9fe50de72fb34ea94518c32d8f3077c-hitag2-7-60-0-0xe8fa35372ed37e2-80.cnf.xz"
+INST="$HOME/PhD/instances/sat26/9fbe200523c648000d71b2c739093aa2-adv_gc_n100_k13_UNSAT_s42.sanitized.cnf.xz"
 
 # INST="$HOME/PhD/instances/sat-and-minisat1m/00be590675417eba2bb2585790ac392d-iso-brn008.shuffled-as.sat05-2933.cnf.xz" #good quick mix
 # INST="$HOME/PhD/instances/sat23/28e45a3e488ddac73b6116cc6f3e67e0-g2-T99.2.0.cnf" #big CCC
@@ -53,13 +54,14 @@ FLAGS=(
  -tmp=$OUT_DIR/tmp/
  -mono-app=SATWITHPRE 
  -satsolver=k_
- -preprocess-config=config/satwithpre/actors123/M_KM_SKM.json
+ -preprocess-config=config/satwithpre/actors2/SK.json
  -sat-config-dirs=config/sat/base/
  -sat-config-files=config/sat/sweeper-longer.json
  -v=2
  -cjc=1
  -spl=4
  -ems=0
+ -psds=1
  -sweep-max-weak-iters=10
  -sweep-skip-window=10
 )

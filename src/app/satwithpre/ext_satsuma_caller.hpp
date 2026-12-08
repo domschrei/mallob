@@ -115,7 +115,7 @@ public:
     void interrupt() override {
         if (!_fut_prepro.valid() || _result != PENDING) return;
         if (_pid > 0) {
-            LOG(V4_VVER, "%s TERMINATE pid=%i\n", getName(), _pid);
+            LOG(V2_INFO, "%s TERMINATE pid=%i\n", getName(), _pid);
             Process::terminate(_pid);
             Process::resume(_pid);
             return;
@@ -155,7 +155,7 @@ private:
 
     void readPreprocessedFormula() {
 
-        LOG(V4_VVER, "%s opening results pipe\n", getName());
+        LOG(V2_INFO, "%s opening results pipe\n", getName());
         std::ifstream ifs(_out_path);
         
         std::string line;
@@ -190,12 +190,25 @@ private:
         _simplification_achieved = (nbVars != _orig_nb_vars || nbClauses != _orig_nb_cls
             || _output_cnf.size() != _input_cnf->size());
 
+        // These is the actual formula returned by Satsuma, but we won't necessarily forward it to the next actor
+        // if we determine that Satsuma didn't (sufficiently) simplify
+        LOG(V2_INFO, "Satsuma found vars %i\n", nbVars);
+        LOG(V2_INFO, "Satsuma found cls  %i\n", nbClauses);
+
         if (_params.logDirectory.isSet() && _params.preprocessSolverDeterminesSimplification()) {
+            LOG(V2_INFO, "Satsuma symmetry report being written...\n");
+            // We need to wait until satsuma has fully written its report, and not cut in early
+            if (_pid >0) {
+                while (!Process::didChildExit(_pid)) {
+                    usleep(100);
+                }
+            }
             std::string satsuma_logfile = _params.logDirectory() + "/satsuma.txt";
             std::ifstream ifs_logfile(satsuma_logfile.c_str());
+            LOG(V2_INFO, "Satsuma symmetry report opened\n");
             std::string logline;
-            int symm_units = 0;
-            int symm_binary = 0;
+            int symm_units = -1;
+            int symm_binary = -1;
             while (std::getline(ifs_logfile, logline)) {
                 if (logline.find("c symmetry_units") != std::string::npos) {
                     symm_units = firstValueAfterEq(logline);
@@ -210,6 +223,10 @@ private:
             // Overwrite the previous rough decision on whether simplification was achived
             // with the more detailed information from satsuma itself
             _simplification_achieved = (symm_units > 0 || symm_binary > 0);
+            if (symm_units == -1  || symm_binary == -1) {
+                LOG(V0_CRIT, "[ERROR] Could not read symmetry metrics in Satsumas report!\n");
+                _simplification_achieved = false;
+            }
         }
         LOG(V4_VVER, "%s Received %i lits from Satsuma; simplification: %s\n", getName(), outputLits,
             _simplification_achieved ? "yes" : "no");
