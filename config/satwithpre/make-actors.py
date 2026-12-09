@@ -1,27 +1,21 @@
 #!/usr/bin/env python3
-"""Generate an actor-chain .json file from a short chain string.
+"""Generate actor-chains by typing their string as the first (and only) argument, for example
+    
+      M_SM_SKM   
+ or   S_M_K      
+ or   M_KM
 
-Provide a string of the desired chain(s).
-
-Examples
---------
-    python3 make_actors.py KM             # -> gen_actors_KM.json
-    python3 make_actors.py M_SM_SKM       # -> gen_actors_M_SM_SKM.json
-
-Availale Actors:
-    M  = MALLOBSAT (with default -satsolver= options from the $preset in sbatch)
-    Mf = MALLOBSAT with "options": "-satsolver=k"    ("full")
-    Mp = MALLOBSAT with "options": "-satsolver=k_"   ("plain")
+Available Actors:
+    M  = MALLOBSAT, with default -satsolver=l+[k_]{23} options from the $preset in sbatch
+    Mf = MALLOBSAT, with "options": "-satsolver=l+[k]{23}"    ("full")
+    Mp = MALLOBSAT, with "options": "-satsolver=k_"           ("plain")
     E = MALLOBSWEEP 
     S = SATSUMA_EXT   
     K = KISSAT
     L = LINGELING
 
-Chains can be separated by '_', and shared prefixes use the same predecessor actor
-
-By default, the last actor of each chain displaces the last actors of all earlier chains 
-(except its own ancestors) and gets "onlyStartIfPrerequisiteSimplified": true. 
-S, K and L never displace and are never displaced, since they are single-core
+The script sets best-effort values for displacement and onlyStartIfPrerequisiteSimplified,
+you can adjust these manually to arrive at your specific desired chain
 """
 
 import argparse
@@ -31,7 +25,7 @@ import sys
 # token -> (actor type, built-in options or None)
 TOKENS = {
     "M":   ("MALLOBSAT",   None),
-    "Mf":  ("MALLOBSAT",   "-satsolver=k"),    # "full"
+    "Mf":  ("MALLOBSAT",   "-satsolver=l+[k]{23}"),    # "full"
     "Mp":  ("MALLOBSAT",   "-satsolver=k_"),   # "plain"
     "S":   ("SATSUMA_EXT", None),
     "K":   ("KISSAT",      None),
@@ -133,7 +127,7 @@ def parse_kv(pairs, flag):
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("spec", help="actor spec, e.g. KM, M_KM, M_SM_SKM")
+    ap.add_argument("spec", help="actor chain, e.g. KM, M_KM, M_SM_SKM")
     ap.add_argument("-o", "--output",
                     help="output file (default: gen_actors_<spec>.json, '-' for stdout)")
     ap.add_argument("--opt", action="append", metavar="ID=OPTIONS",
