@@ -193,6 +193,12 @@ function test_ontheflycheck() {
         test 4 -t=4 -mono=$instancefile -otfc=1 -otfci=1 -satsolver='ck+l+(c)*' -assertresult=VUNSAT $@
     done
 
+    # Incremental jobs, with one file per revision
+    for test in entertainment08 roverg10 ; do
+        introduce_incremental_job $test
+        test 2 -c=1 -t=2 -satsolver=CL -J=1 -incrementaltest -otfc=1 -otfci=1 $@
+    done
+
     if [ ! -f build/impcake_parse -o ! -f build/impcake_check -o ! -f build/impcake_confirm -o ! -f build/gratchk ]; then
         error "ImpCake executable(s) (impcake_*) or GRATchk not present at ./build/ - cannot run this test."
     fi

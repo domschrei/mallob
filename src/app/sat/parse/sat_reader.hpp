@@ -58,6 +58,9 @@ public:
     bool parseInternally(JobDescription& desc);
     bool parseWithTrustedNonincrementalParser(JobDescription& desc);
     bool parseWithTrustedIncrementalParser(JobDescription& desc);
+    void setUpTrustedIncParserWithPipe(const JobDescription& desc);
+    // Returns the number of assumption lines after the first one, which are ignored.
+    int forwardIncrementFileToTrustedParser(const std::string& file);
 
     inline void processInt(int x, JobDescription& desc) {
         

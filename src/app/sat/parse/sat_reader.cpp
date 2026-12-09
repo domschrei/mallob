@@ -23,6 +23,7 @@
 #include "util/sys/terminator.hpp"
 #include "util/sys/thread_pool.hpp"
 #include "util/sys/timer.hpp"
+#include "util/sys/fileutils.hpp"
 #include "util/sys/tmpdir.hpp"
 #include "data/app_configuration.hpp"
 #include "util/option.hpp"
@@ -216,23 +217,56 @@ bool SatReader::parseInternally(JobDescription& desc) {
 	return true;
 }
 
+void SatReader::setUpTrustedIncParserWithPipe(const JobDescription& desc) {
+	_filename = TmpDir::getMachineLocalTmpDir() + "/edu.kit.iti.mallob." + std::to_string(Proc::getPid())
+		+ ".tsinput." + std::to_string(desc.getId());
+	if (!_tppa) {
+		// Create a new parser adapter for this job
+		_tppa.reset(new TrustedIncParserProcessAdapter(_params.seed(), std::to_string(desc.getId())));
+		_tppa->setup(_filename.c_str(), true);
+	}
+}
+
+int SatReader::forwardIncrementFileToTrustedParser(const std::string& file) {
+	// Forward the file up to and including its (first) line of assumptions, which
+	// concludes the increment for the parser. If there is no such line, add an empty one.
+	std::ofstream& ofs = _tppa->getFormulaToParserStream();
+	std::ifstream ifs(file);
+	std::string line;
+	bool assumptionsWritten = false;
+	while (std::getline(ifs, line)) {
+		ofs << line << "\n";
+		if (!line.empty() && line[0] == 'a') {
+			assumptionsWritten = true;
+			break;
+		}
+	}
+	if (!assumptionsWritten) ofs << "a 0\n";
+	ofs.flush();
+
+	// Count any further assumption lines, which are ignored
+	int nbIgnoredAssumptionLines = 0;
+	while (std::getline(ifs, line)) {
+		if (!line.empty() && line[0] == 'a') nbIgnoredAssumptionLines++;
+	}
+	return nbIgnoredAssumptionLines;
+}
+
 bool SatReader::read(JobDescription& desc) {
 
+	const bool trustedIncParsing = (_params.onTheFlyChecking() && _params.onTheFlyCheckIncremental())
+		|| _force_incremental_parser;
 	std::optional<std::future<void>> optFuture;
 	std::vector<int> litsToParse;
+	std::string incrementFile;
+	int nbIgnoredAssumptionLines = 0;
 	if (_files.empty()) {
 		// No explicit file provided, so nothing to do.
 		if (!_force_incremental_parser) return true;
 
 		// With real-time checking, we *still* need to explicitly parse,
 		// so we route the added formula payload over a pipe.
-		_filename = TmpDir::getMachineLocalTmpDir() + "/edu.kit.iti.mallob." + std::to_string(Proc::getPid())
-			+ ".tsinput." + std::to_string(desc.getId());
-		if (!_tppa) {
-			// Create a new parser adapter for this job
-			_tppa.reset(new TrustedIncParserProcessAdapter(_params.seed(), std::to_string(desc.getId())));
-			_tppa->setup(_filename.c_str(), true);
-		}
+		setUpTrustedIncParserWithPipe(desc);
 		// Write formula to the pipe in a side thread
 		litsToParse = std::move(desc.getPreloadedLiterals());
 		desc.getPreloadedLiterals().clear();
@@ -250,6 +284,20 @@ bool SatReader::read(JobDescription& desc) {
 			}
 			ofs.flush();
 		});
+	} else if (trustedIncParsing && desc.isIncremental()) {
+		// Each revision of an incremental job is provided as a separate file, but the trusted
+		// incremental parser is a single process per job which reads one continuous input.
+		// We therefore forward the revision's file to the parser via a pipe.
+		assert(_files.size() == 1);
+		incrementFile = _files.front();
+		if (!FileUtils::isRegularFile(incrementFile)) {
+			LOG(V1_WARN, "[WARN] Cannot read %s\n", incrementFile.c_str());
+			return false;
+		}
+		setUpTrustedIncParserWithPipe(desc);
+		optFuture = ProcessWideThreadPool::get().addTask([&]() {
+			nbIgnoredAssumptionLines = forwardIncrementFileToTrustedParser(incrementFile);
+		});
 	}
 	if (_filename.empty()) {
 		assert(_files.size() == 1);
@@ -261,10 +309,14 @@ bool SatReader::read(JobDescription& desc) {
 	desc.setAppConfigurationEntry("__NV", NC_DEFAULT_VAL);
 	desc.beginInitialization(desc.getRevision());
 
-	if ((_params.onTheFlyChecking() && _params.onTheFlyCheckIncremental())
-			|| _force_incremental_parser) {
+	if (trustedIncParsing) {
 		auto ok = parseWithTrustedIncrementalParser(desc);
 		if (optFuture.has_value()) optFuture->get();
+		if (nbIgnoredAssumptionLines > 0) {
+			LOG(V1_WARN, "[WARN] %s: only the first assumption line concludes this revision - "
+				"ignored everything after it, including %i further assumption line(s)\n",
+				incrementFile.c_str(), nbIgnoredAssumptionLines);
+		}
 		if (!ok) return false;
 	} else if (_params.onTheFlyChecking()) {
 		if (!parseWithTrustedNonincrementalParser(desc)) return false;
