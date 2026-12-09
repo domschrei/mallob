@@ -34,14 +34,14 @@
         "type": "KISSAT",
         "prerequisite": "S",
         "actorsBeingDisplaced": [],
-        "onlyStartIfPrerequisiteSimplified": false
+        "onlyStartIfPrerequisiteSimplified": true
     },
     {
         "id": "SKMf",
         "type": "MALLOBSAT",
         "prerequisite": "SK",
         "actorsBeingDisplaced": ["Mf", "KMf"],
-        "onlyStartIfPrerequisiteSimplified": true,
+        "onlyStartIfPrerequisiteSimplified": false,
         "options": "-satsolver=l+[k]{23}"
     }
 ]
