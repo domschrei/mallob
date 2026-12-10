@@ -40,6 +40,12 @@ private:
 	bool _started_communication{false};
 	bool _exited_immediately{false};
 
+	float _received_suspend_time = 0;
+	float _received_resume_time = 0;
+	// wait this many seconds before executing a suspend, because resume might follow immediately after
+	// and once we suspended we can't resume any more
+	float _SUSPEND_GRACE_PERIOD = 0.3;
+
 	// bool _started_appl_start{false};
     int _my_rank{0};
     int _my_index{0};
@@ -281,8 +287,8 @@ public:
 	}
     JobResult&& appl_getResult() override {return std::move(_internal_result);}
 
-    void appl_suspend() override {}
-    void appl_resume() override {}
+    void appl_suspend() override;
+    void appl_resume() override;
     void appl_dumpStats() override {}
 
     void appl_memoryPanic() override;
@@ -416,7 +422,9 @@ private:
 		//We only receive at the root node, all further distribution is handled by our own SweepApp logic
 		if (_is_root) {
 			InplaceClauseAggregation(clauses).stripToRawBuffer(); //found by Claude, counterpart to InplaceClauseAggregation agg(msg.payload);
-			LOGGER(_sweeplogger,V3_VERB, "SWEEP receive XTCS (stripped) size %i\n",clauses.size());
+			if (clauses.size()>3) {
+				LOGGER(_sweeplogger,V3_VERB, "SWEEP receive XTCS (stripped) size %i\n",clauses.size());
+			}
 			crossjob_rootReceiveClauses(std::move(clauses));
 		}
 	}

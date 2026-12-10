@@ -555,6 +555,47 @@ bool SweepJob::appl_isDestructible() {
 	return true;
 }
 
+void SweepJob::appl_suspend() {
+	_received_suspend_time = Timer::elapsedSeconds();
+	char logmsg[512];
+	snprintf(logmsg, sizeof(logmsg),
+		"received signal to SUSPEND SWEEPJOB #%i ctx %i [%i] (isroot %i). Waiting for %f seconds before executing suspend, because an nullyfing resume could come immediately afterwards\n",
+		getId(),_my_ctx_id, _my_rank, _is_root, _SUSPEND_GRACE_PERIOD);
+	LOGGER(_sweeplogger, V2_INFO, "%s", logmsg);
+	LOG(			     V2_INFO, "%s", logmsg);
+	usleep(1000000 * _SUSPEND_GRACE_PERIOD);
+
+	if ( _received_resume_time > _received_suspend_time ) {
+		char logmsg2[512];
+		snprintf(logmsg2, sizeof(logmsg2), "while in SUSPEND SWEEPJOB grace period we received RESUME SWEEPJOB, nullifying the suspend command, and we continue without having propagated any suspend\n");
+		LOGGER(_sweeplogger, V2_INFO, "%s", logmsg2);
+		LOG(			     V2_INFO, "%s", logmsg2);
+		return;
+	}
+
+	char logmsg3[512];
+	snprintf(logmsg3, sizeof(logmsg3),
+		"executing SUSPEND SWEEPJOB #%i ctx %i [%i] (isroot %i). Grace period is over an MallobSweep can't suspend not resume (not implemented), thus we terminate this rank\n",
+		getId(),_my_ctx_id, _my_rank, _is_root);
+	LOGGER(_sweeplogger, V2_INFO, "%s", logmsg3);
+	LOG(			     V2_INFO, "%s", logmsg3);
+	if (!_terminate_all) {
+		_terminate_all = true;
+		triggerTerminations();
+	}
+}
+
+
+void SweepJob::appl_resume() {
+	_received_resume_time = Timer::elapsedSeconds();
+	if (_received_resume_time - _received_suspend_time >= _SUSPEND_GRACE_PERIOD || _terminate_all) {
+		std::string msg = "MallobSweep can't do this, not implemented";
+		LOGGER(_sweeplogger,V0_CRIT, "[ERROR] RESUME SWEEPJOB NOT POSSIBLE #%i ctx %i [%i] %s\n",  getId(),_my_ctx_id, _my_rank, msg.c_str());
+		LOG(				V0_CRIT, "[ERROR] RESUME SWEEPJOB NOT POSSIBLE #%i ctx %i [%i] %s\n",  getId(),_my_ctx_id, _my_rank, msg.c_str());
+	}
+}
+
+
 
 void SweepJob::checkForUnsatResults() {
 	//If we have an UNSAT result, send it to the root node
@@ -799,7 +840,7 @@ void SweepJob::checkIdleWorkStatus() {
 		//no touching them anymore
 	}
 
-	const float CHECK_PERIOD = 5 * _params.sweepSharingPeriod(); // Defines the long-term-idle threshhold
+	const float CHECK_PERIOD = 10 * _params.sweepSharingPeriod(); // Defines the long-term-idle threshhold
 	if (Timer::elapsedSeconds() - _timestamp_log_last_idleinfo < CHECK_PERIOD) {
 		return;
 	}
@@ -827,7 +868,7 @@ void SweepJob::checkIdleWorkStatus() {
 		}
 	}
 	_lastLongtermIdleCount = longterm_idles;
-	LOGGER(_sweeplogger,V4_VVER, "SWEEP [%i] idle(long) %i(%i) %s  Work[%i]: %s\n", _my_rank, idles, longterm_idles, oss_idles.str().c_str(), _my_rank, oss_work.str().c_str());
+	LOGGER(_sweeplogger,V3_VERB, "[%i] idle(long) %i(%i) %s  Work[%i]: %s\n", _my_rank, idles, longterm_idles, oss_idles.str().c_str(), _my_rank, oss_work.str().c_str());
 	countLaggingSolvers();
 }
 
@@ -1084,7 +1125,7 @@ bool SweepJob::tryProvideInitialWork(KissatPtr sweeper) {
 
 		//this value can be different from numVars here in C++ !! Because kissat might have aready propagated some units, etc.
 		const unsigned VARS = shweep_get_num_vars(sweeper->solver);
-		LOGGER(_sweeplogger,V3_VERB, "SWEEP WORK PROVIDING --------------%u---------------- for new solver iteration %i (root at %i)\n", VARS, solver_iteration, _root_iteration);
+		LOGGER(_sweeplogger,V3_VERB, "WORK PROVIDING --------------%u---------------- for new solver iteration %i (root at %i)\n", VARS, solver_iteration, _root_iteration);
 		sweeper->work_received_from_steal = std::vector<int>(VARS);
 		_root_initwork_startedproviding = true;
 
@@ -1098,10 +1139,10 @@ bool SweepJob::tryProvideInitialWork(KissatPtr sweeper) {
 			static thread_local std::mt19937 rng19937(std::random_device{}());
 			std::shuffle(sweeper->work_received_from_steal.begin(), sweeper->work_received_from_steal.end(), rng19937);
 			for (int i=0; i <8 && i<sweeper->work_received_from_steal.size(); i++) {
-				LOGGER(_sweeplogger,V4_VVER, "SWEEP WORK Shuffle view: %i\n", sweeper->work_received_from_steal[i]);
+				LOGGER(_sweeplogger,V4_VVER, "WORK Shuffle view: %i\n", sweeper->work_received_from_steal[i]);
 			}
 		}
-		LOGGER(_sweeplogger,V3_VERB, "SWEEP WORK PROVIDED  -------------%u----------------> to sweeper [%i](%i)\n", VARS, _my_rank, sweeper->getLocalId());
+		LOGGER(_sweeplogger,V3_VERB, "WORK PROVIDED  -------------%u----------------> to sweeper [%i](%i)\n", VARS, _my_rank, sweeper->getLocalId());
 		_root_initwork_provided = true;
 		return true;
 	}
@@ -1161,7 +1202,10 @@ void SweepJob::solverGoStealing(KissatPtr sweeper) {
 		request.is_active = false; //request was fully processed, the slot is now inactive
 		if (size>0) {
 			sweeper->work_received_from_steal = std::move(request.stolen_work);
-			LOGGER(_sweeplogger,V4_VVER, "SWEEP recv [%i](%i) <==%zu==== [%i] \n",  _my_rank, localId, size, request.targetRank);
+			if (_params.verbosity() >= V4_VVER || (_my_rank != request.targetRank)) {
+				// Prioritize logging stealing across ranks over within the same rank
+				LOGGER(_sweeplogger,V3_VERB, "SWEEP recv [%i](%i) <==%zu==== [%i] \n",  _my_rank, localId, size, request.targetRank);
+			}
 			// return;
 		}
 		//update: with the steal-loop now happening in Mallob-Level, we need to return here to allow the steal-loop
@@ -1344,7 +1388,7 @@ void SweepJob::cbContributeToAllReduce() {
 	LOGGER(_sweeplogger, V5_DEBG, "SWEEP [%i] BCAST complete, callback creating RED & contributing (%i)children: (%i)[%i] , (%i)[%i]  \n",
 		_my_rank, snapshot.nbChildren, snapshot.leftChildIndex, snapshot.leftChildNodeRank, snapshot.rightChildIndex, snapshot.rightChildNodeRank);
 	if (! _is_root) {
-		LOGGER(_sweeplogger,V5_DEBG, "SWEEP [%i] BCAST RESET non-root \n", _my_rank);
+		LOGGER(_sweeplogger,V4_VVER, "[%i] BCAST RESET non-root \n", _my_rank);
 		//Prepare all non-root processes to be ready to receive the next broadcast
 		//CRUCIAL: use getJobTree().getSnapshot() instead of snapshot !! Otherwise we would re-use the same old outdated snapshot for eternity
 		_bcast.reset(new JobTreeBroadcast(getId(), getJobTree().getSnapshot(), [this]() {cbContributeToAllReduce();}, TAG_BCAST_INIT));
@@ -1428,7 +1472,7 @@ void SweepJob::cbContributeToAllReduce() {
 		contribs.push_back(contrib);
 	}
 	auto aggregation_element = aggregateEqUnitContributions(contribs);
-	LOGGER(_sweeplogger,V4_VVER, "SWEEP [%i] contributing ~~~%zu~~~(+%i)~~> to _red \n", _my_rank, aggregation_element.size()-NUM_METADATA_FIELDS, NUM_METADATA_FIELDS);
+	LOGGER(_sweeplogger,V3_VERB, "contrib %zu \n", aggregation_element.size()-NUM_METADATA_FIELDS);
 	if (_terminate_all.load(std::memory_order_relaxed)) {
 		LOGGER(_sweeplogger,V4_VVER, "SWEEP SHARE BCAST skip contribution, seen already _terminate_all\n");
 		return;
@@ -1482,7 +1526,7 @@ void SweepJob::extractAllReductionResult() {
 	//the root node is special in that it is the only node that initiates sharing rounds.
 	//Prepare for a new one, since we just extracted all the shared data from the current round.
 	if (_is_root) {
-		LOGGER(_sweeplogger,V4_VVER, "SWEEP root: RESET BCAST for next sharing round\n", _my_rank);
+		LOGGER(_sweeplogger,V4_VVER, "root: RESET BCAST for next sharing round\n", _my_rank);
 		_bcast.reset(new JobTreeBroadcast(getId(), getJobTree().getSnapshot(),
 			[this]() {cbContributeToAllReduce();}, TAG_BCAST_INIT));
 	}
@@ -1697,7 +1741,10 @@ std::vector<int> SweepJob::stealWorkFromAnyLocalSolver(int asking_rank, int aski
 	for (int localId : rand_permutation) {
 		auto stolen_work = stealWorkFromSpecificLocalSolver(localId);
 		if ( ! stolen_work.empty()) {
-			LOGGER(_sweeplogger,V4_VVER, "SWEEP giv [%i](%i) ===%zu===> [%i](%i) \n",_my_rank, localId, stolen_work.size(), asking_rank, asking_sourceLocalId);
+			if (_params.verbosity() >= V4_VVER || (_my_rank != asking_rank)) {
+				// Prioritize logging stealing across ranks (over within the same rank)
+				LOGGER(_sweeplogger,V3_VERB, "SWEEP giv [%i](%i) ===%zu===> [%i](%i) \n",_my_rank, localId, stolen_work.size(), asking_rank, asking_sourceLocalId);
+			}
 			return stolen_work;
 		}
 	}
@@ -1823,7 +1870,9 @@ void SweepJob::crossjob_rootReceiveClauses(std::vector<int>  &&clauses) {
 		}
 		int units_after = _crossjob_root_received_units.size();
 		int eqs_after = _crossjob_root_received_equivalences.size();
-		LOGGER(_sweeplogger,V3_VERB, "SWEEP stored received XTCS units & eqs: %i %i\n", units_after - units_before, eqs_after - eqs_before);
+		if (units_after - units_before > 0 || eqs_after - eqs_before > 0) {
+			LOGGER(_sweeplogger,V3_VERB, "SWEEP stored received XTCS units & eqs: %i %i\n", units_after - units_before, eqs_after - eqs_before);
+		}
 	}
 }
 
@@ -2018,7 +2067,7 @@ void SweepJob::_inplace_rootTransform(std::vector<int>& payload) {
 		}
 		auto buffer = bb.extractBuffer();
 		if (_params.sweepXTCSsend()) {
-			LOGGER(_sweeplogger,V3_VERB, "SWEEP to XTCS: s %i cl %i \n", buffer.size(), n_eqs*2 + n_sweep_units);
+			LOGGER(_sweeplogger,V3_VERB, "sending to XTCS: s %i cl %i \n", buffer.size(), n_eqs*2 + n_sweep_units);
 		}
 		_clause_comm->feedLocalClausesIntoCrossSharing(buffer, nullptr);
 		_clause_comm->communicate();
