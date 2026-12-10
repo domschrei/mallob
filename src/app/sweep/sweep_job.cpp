@@ -908,7 +908,7 @@ void SweepJob::checkSharingDelay() {
 
 bool SweepJob::skip_MPI_forNow() {
 	if (getVolume()==0) {
-		LOGGER(_sweeplogger,V3_VERB, "SWEEP [%i] WARN : getVolume()==0\n", _my_rank);
+		LOGGER(_sweeplogger,V4_VVER, "SWEEP [%i] WARN : getVolume()==0\n", _my_rank);
 		return true;
 	}
 	if (getVolume()==1) {
@@ -1202,10 +1202,10 @@ void SweepJob::solverGoStealing(KissatPtr sweeper) {
 		request.is_active = false; //request was fully processed, the slot is now inactive
 		if (size>0) {
 			sweeper->work_received_from_steal = std::move(request.stolen_work);
-			if (_params.verbosity() >= V4_VVER || (_my_rank != request.targetRank)) {
+			// if (_params.verbosity() >= V4_VVER || (_my_rank != request.targetRank)) {
 				// Prioritize logging stealing across ranks over within the same rank
-				LOGGER(_sweeplogger,V3_VERB, "SWEEP recv [%i](%i) <==%zu==== [%i] \n",  _my_rank, localId, size, request.targetRank);
-			}
+			LOGGER(_sweeplogger,V4_VVER, "SWEEP recv [%i](%i) <==%zu==== [%i] \n",  _my_rank, localId, size, request.targetRank);
+			// }
 			// return;
 		}
 		//update: with the steal-loop now happening in Mallob-Level, we need to return here to allow the steal-loop
@@ -1741,10 +1741,10 @@ std::vector<int> SweepJob::stealWorkFromAnyLocalSolver(int asking_rank, int aski
 	for (int localId : rand_permutation) {
 		auto stolen_work = stealWorkFromSpecificLocalSolver(localId);
 		if ( ! stolen_work.empty()) {
-			if (_params.verbosity() >= V4_VVER || (_my_rank != asking_rank)) {
+			// if (_params.verbosity() >= V4_VVER || (_my_rank != asking_rank)) {
 				// Prioritize logging stealing across ranks (over within the same rank)
-				LOGGER(_sweeplogger,V3_VERB, "SWEEP giv [%i](%i) ===%zu===> [%i](%i) \n",_my_rank, localId, stolen_work.size(), asking_rank, asking_sourceLocalId);
-			}
+			LOGGER(_sweeplogger,V4_VVER, "SWEEP giv [%i](%i) ===%zu===> [%i](%i) \n",_my_rank, localId, stolen_work.size(), asking_rank, asking_sourceLocalId);
+			// }
 			return stolen_work;
 		}
 	}
