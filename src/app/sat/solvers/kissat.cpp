@@ -27,8 +27,8 @@ extern "C" {
 
 
 
-void produce_clause(void* state, int size, int glue) {
-    ((Kissat*) state)->produceClause(size, glue);
+void produce_clause(void* state, int size, int glue, u64 id) {
+    ((Kissat*) state)->produceClause(size, glue, id);
 }
 
 void consume_clause(void* state, int** clause, int* size, int* glue, unsigned long* id, unsigned char* sig) {
@@ -89,6 +89,51 @@ Kissat::Kissat(const SolverSetup& setup)
                 &on_prepro_drup_derivation,
                 &on_lrup_import,
                 &on_prepro_drup_deletion);
+
+        } else if (setup.usePalRupFormat) {    // setup Kissat to log PalRUP proof fragment
+            int solverRank = setup.globalId;
+	        int maxNumSolvers = setup.maxNumSolvers;
+            auto descriptor = "PalRUP proof production";
+            
+            LOGGER(_logger, V3_VERB, "Initializing rank=%i size=%i DI=%i #C=%ld IDskips=%i with %s\n",
+		    	solverRank, maxNumSolvers, getDiversificationIndex(), setup.numOriginalClauses, setup.nbSkippedIdEpochs,
+		    	descriptor);
+
+            // set kissat to log PalRUP
+            int sqrt = std::ceil(std::sqrt((double) maxNumSolvers));
+            fragment_path = setup.proofDir + "/"
+                            + std::to_string((int)(solverRank / sqrt)) + "/"
+                            + std::to_string(solverRank) + "/"
+                            + "out.b-palrup";
+            
+            if (_setup.compressProofMode == SolverSetup::NONE) {
+                // No proof compression.
+                LOG(V4_VVER, "KISSAT PROOF PATH %s\n", (fragment_path + "~").c_str());
+                kissat_trace_palrup_internally(solver, maxNumSolvers, solverRank, setup.numOriginalClauses, (fragment_path + "~").c_str());
+            } else {
+                // Proof compression.
+				// - Create pipe from solver to compressor
+                fragment_path += (_setup.compressProofMode == SolverSetup::XZ ? ".xz" : ".vg");
+                std::string pipePath = fragment_path + ".compress";
+                int res;
+				res = mkfifo(pipePath.c_str(), 0666);
+				if (res == -1) abort();
+                // - Launch compression sub-process
+                Parameters params;
+				Subprocess subprocCompress(params,
+					"compress-proof.sh "
+					+ std::string(_setup.compressProofMode == SolverSetup::XZ ? "XZ" : "VASKIN_GOETZ")+ " "	// compression algorithm
+					+ pipePath + " "	// input
+					+ fragment_path + "~ "	// output
+					+ setup.formulaPath + " "	// path to formula
+					+ std::to_string(maxNumSolvers) + " "	// number of solver threads
+					+ setup.compressionExe,	// .vg compression executable
+					false);
+				compressorPid = subprocCompress.start();
+				// - Tell solver to output its proof information to the pipe
+                LOG(V4_VVER, "KISSAT PROOF PATH %s\n", pipePath.c_str());
+                kissat_trace_palrup_internally(solver, maxNumSolvers, solverRank, setup.numOriginalClauses, pipePath.c_str());
+            }
 
         } else {
             assert(_lrat); // needs to be real-time checking setup for Kissat
@@ -205,7 +250,8 @@ SatResult Kissat::solve(size_t numAssumptions, const int* assumptions) {
 
 void Kissat::setSolverInterrupt() {
 	interrupted = true;
-    if (interruptionInitialized) kissat_terminate (solver);
+    if (interruptionInitialized)
+        kissat_terminate (solver);
 }
 
 void Kissat::unsetSolverInterrupt() {
@@ -217,6 +263,17 @@ bool Kissat::shouldTerminate() {
 }
 
 void Kissat::cleanUp() {
+    if (_setup.usePalRupFormat)
+        kissat_close_palrup_internally(solver);
+    if (compressorPid > 0) Process::waitForChildToExit(compressorPid);
+	if (_setup.compressProofMode != SolverSetup::NONE) {
+		LOGGER(_logger, V5_DEBG, "Compressor PID %i finished\n", compressorPid);
+		// remove pipe file
+		FileUtils::rm(fragment_path + ".compress");
+	}
+    if (_setup.usePalRupFormat)
+        ::rename((fragment_path + "~").c_str(), fragment_path.c_str());
+
     if (getPreprocessProofTracker()) {
         getPreprocessProofTracker()->finalizeOutput();
     }
@@ -273,7 +330,7 @@ void Kissat::setLearnedClauseCallback(const LearnedClauseCallback& callback) {
     kissat_set_clause_import_callback(solver, this, &consume_clause);
 }
 
-void Kissat::produceClause(int size, int lbd) {
+void Kissat::produceClause(int size, int lbd, u64 id) {
     interruptionInitialized = true;
     if (size > _setup.strictMaxLitsPerClause) return;
     learntClause.size = size;
@@ -282,6 +339,12 @@ void Kissat::produceClause(int size, int lbd) {
     if (learntClause.lbd == 1 && learntClause.size > 1) learntClause.lbd++;
     if (learntClause.lbd > _setup.strictLbdLimit) return;
     learntClause.begin = learntClauseBuffer.data();
+    // Add clasue ID if it is expected
+    if (ClauseMetadata::enabled()) {
+        assert(id != 0);    // If ID is required it should never be 0
+        learntClause.size += ClauseMetadata::numInts();
+        ClauseMetadata::writeUnsignedLong(id, learntClause.begin);
+    }
     callback(learntClause, _setup.localId);
 }
 

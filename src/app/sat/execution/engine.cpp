@@ -95,10 +95,10 @@ SatEngine::SatEngine(const Parameters& params, const SatProcessConfig& config, L
 
 		// Override options
 		if (!portfolio.featuresProofOutput()) {
-			LOG(V2_INFO, "Certified UNSAT mode: Overriding portfolio to have all CaDiCaLs produce proofs\n");
+			LOG(V2_INFO, "Certified UNSAT mode: Overriding portfolio to have all CaDiCaLs and Kissats produce proofs\n");
 			for (auto set : {&portfolio.prefix, &portfolio.cycle})
 				for (auto& item : *set)
-					if (item.baseSolver == PortfolioSequence::CADICAL)
+					if (item.baseSolver == PortfolioSequence::CADICAL || item.baseSolver == PortfolioSequence::KISSAT)
 						item.outputProof = true;
 			if (!portfolio.featuresProofOutput()) {
 				LOG(V0_CRIT, "[ERROR] No specified solver capable of producing proofs!\n");
@@ -229,6 +229,8 @@ SatEngine::SatEngine(const Parameters& params, const SatProcessConfig& config, L
 	setup.numOriginalClauses = numClauses;
 	int sqrt = std::ceil(std::sqrt((double) setup.maxNumSolvers));
 	setup.proofDir = proofDirectory;
+	setup.formulaPath = FileUtils::getAbsoluteFilePath(params.monoFilename());
+	setup.compressionExe = FileUtils::getAbsoluteFilePath(params.palRupDecompExe());
 	if (_params.proofCompressionMode() == 1) setup.compressProofMode = SolverSetup::XZ;
 	if (_params.proofCompressionMode() == 2) setup.compressProofMode = SolverSetup::VASKIN_GOETZ;
 
@@ -293,6 +295,7 @@ SatEngine::SatEngine(const Parameters& params, const SatProcessConfig& config, L
 		setup.incrementalImpCheck = params.onTheFlyCheckIncremental();
 		setup.usePalRupFormat = params.palRup();
 		setup.outputBinaryPalRup = params.palRupBinary();
+		setup.palRupDrup = params.palRupDrup();
 		setup.trustedParserForced = params.forceIncrementalTrustedParser();
 		setup.modelCheckingLratConnector = modelCheckingLratConnector;
 		setup.avoidUnsatParticipation = (params.proofOutputFile.isSet() || params.onTheFlyChecking() || _params.palRup()) && !item.outputProof;
@@ -855,9 +858,14 @@ void SatEngine::cleanUp(bool hardTermination) {
 			for (int localId = 0; localId < _params.numThreadsPerProcess(); localId++) {
 				int globalId = _config.apprank * _params.numThreadsPerProcess() + localId;
 				auto dir = setup.proofDir + "/" + std::to_string((int)(globalId / sqrt)) + "/" + std::to_string(globalId);
-				if (FileUtils::exists(dir + "/out.palrup.xz") || FileUtils::exists(dir + "/out.palrup.vg"))
-					continue;
-				FileUtils::create(dir + "/out.palrup");
+				if (FileUtils::exists(dir + "/out.palrup") ||
+					FileUtils::exists(dir + "/out.palrup.xz") ||
+					FileUtils::exists(dir + "/out.palrup.vg") ||
+					FileUtils::exists(dir + "/out.b-palrup") ||
+					FileUtils::exists(dir + "/out.b-palrup.xz") ||
+					FileUtils::exists(dir + "/out.b-palrup.vg")) continue;
+					
+				_params.palRupDrup() ? FileUtils::create(dir + "/out.b-palrup") : FileUtils::create(dir + "/out.palrup");
 			}
 		}
 		LOGGER(_logger, V4_VVER, "[engine-cleanup] done - hard exit pending\n");

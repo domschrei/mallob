@@ -70,6 +70,8 @@ void register_mallob_app_palrupcheck() {
             // Remove all files created by previous checker and directories if empty
             FileUtils::rmrf(params.palRupCheckWorkdir() + "/.cleanup");
             FileUtils::rmrf(params.palRupCheckWorkdir() + "/.unsat_found");
+            for (auto file : FileUtils::glob(params.palRupCheckWorkdir() + "/.pal_launcher.*.lock"))
+                FileUtils::rm(file);
             for (auto file : FileUtils::glob(params.palRupCheckWorkdir() + "/*/*/.check_ok"))
                 FileUtils::rm(file);
             for (auto file : FileUtils::glob(params.palRupCheckWorkdir() + "/*/*/.done"))
@@ -91,11 +93,11 @@ void register_mallob_app_palrupcheck() {
         }
 
         if (!params.logDirectory().empty()) {
-            FileUtils::rmrf(params.logDirectory() + "/pals");
-            for (auto file : FileUtils::glob(params.logDirectory() + "/*.palrup"))
-                FileUtils::rmrf(file);
-            for (auto file : FileUtils::glob(params.logDirectory() + "/*/palrup.out"))
-                FileUtils::rmrf(file);
+            FileUtils::rmrf(params.logDirectory() + "/*/pals");
+            for (auto file : FileUtils::glob(params.logDirectory() + "/*/*.palrup"))
+                FileUtils::rm(file);
+            for (auto file : FileUtils::glob(params.logDirectory() + "/*/*/palrup.out"))
+                FileUtils::rm(file);
         }
     };
 
