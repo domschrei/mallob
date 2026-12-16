@@ -64,6 +64,7 @@ void register_mallob_app_palrup() {
                 FileUtils::rm(workdir + "/.DONE");
                 FileUtils::rm(workdir + "/.unsat_found/details");
                 FileUtils::rm(workdir + "/.unsat_found");
+                FileUtils::rm(workdir + "/.error");
                 for (auto file : FileUtils::glob(workdir + "/.pal_launcher.*.lock"))
                     FileUtils::rm(file);
                 for (auto file : FileUtils::glob(workdir + "/*/*/.check_ok"))
