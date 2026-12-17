@@ -760,10 +760,10 @@ void Client::handleSendJobResultInternal(JobResult&& jobResult) {
     }
     if (jobId == _mono_job_id) {
         // Mono job: log solution to stdout, write result hint if doing proof production
-        LOG_OMIT_PREFIX(V0_CRIT, resultString.c_str());
+        LOG_OMIT_PREFIX(V0_CRIT, "%s", resultString.c_str());
         if (constructSolutionStrings && !params.solutionToFile.isSet()) {
             for (auto& modelString : modelStrings)
-                LOG_OMIT_PREFIX(V0_CRIT, modelString.c_str());
+                LOG_OMIT_PREFIX(V0_CRIT, "%s", modelString.c_str());
         }
     }
 
