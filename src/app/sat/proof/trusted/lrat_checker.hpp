@@ -148,6 +148,13 @@ private:
         // Assume the negation of each literal in the new clause
         for (int i = 0; i < nbLits; i++) {
             int var = abs(lits[i]);
+            if (MALLOB_UNLIKELY((size_t) var >= _var_values.size())) {
+                // ERROR - variable out of range
+                snprintf(_errmsg, 512, "Derivation %lu: literal %i has an out-of-range variable", baseId, lits[i]);
+                for (int v : setUnits) _var_values[v] = 0; // reset variable values
+                setUnits.clear();
+                return false;
+            }
             _var_values[var] = lits[i]>0 ? -1 : 1; // negated
             setUnits.push_back(var); // remember to reset later
         }
