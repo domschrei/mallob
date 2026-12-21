@@ -79,11 +79,28 @@ build/iimpcheck_confirm -key-seed=13805254743912277295 -formula=instances/r3unsa
 > ~ `scripts/run/mallob_local.sh $(config/presets/palrup-check) -mono=path/to/f.cnf -proof-dir=path/to/proof/` - check produced proof  
 > ~ `scripts/run/mallob_local.sh $(config/presets/palrup-solve-check) -mono=path/to/f.cnf` - solve, produce & immediately check proof
 
-To enable _natively parallel_ proof production in the PalRUP framework, run Mallob with options `-palrup=1 -proof-dir=path/to/palrup/proof`. The given path can be on local disks, if Mallob is run on a distributed system. To output the proof in a readable text format (instead of variable byte length coded binary format) set the option `-palrup-binary=0`.
+To enable _natively parallel_ proof production in the PalRUP framework, run Mallob with options `-palrup=1 -proof-dir=path/to/palrup/proof`. The given path can be on local disks, if Mallob is run on a distributed system.
+<!-- TODO: To output the proof in a readable text format (instead of variable byte length coded binary format) set the option `-palrup-binary=0`.-->
 
-Mallob supports checking a produced PalRUP proof immediatly after solving utilizing [PalRUP-Check](https://github.com/rubenGoetz/PalRUP-Check). To enable proof checking, build Mallob with the `-DMALLOB_APP_PALRUPCHECK=1` option. To check a PalRUP proof, run Mallob with the options `-palrup-check=1 -palrup-check-dir=path/to/communication/`. The given path must be accessable by all processes, i.e. located in a parallel file system if run on distributed systems. After a proof was validated successfully (unsuccessfully), a `success.palrup` (`failure.palrup`) file will be created in Mallob's log directory.
+Mallob supports checking a produced PalRUP proof immediatly after solving utilizing [PalRUP-Check](https://github.com/rubenGoetz/PalRUP-Check).
+To enable proof checking, build Mallob with the `-DMALLOB_APP_PALRUPCHECK=1` option.
+To check a PalRUP proof, run Mallob with the options `-palrup-sequence=<seqence> -palrup-check-dir=path/to/communication/ -rpa=1 -pph=<processes-per-host>`.
+The given seqence can be any string containing the symbols in the table below.
+PalRUP's corresponding modes of execution will then be executed as defined by the sequence.
+The given path must be accessable by all processes, i.e. located in a parallel file system if run on distributed systems.
+After a proof was validated successfully (unsuccessfully), a `success.palrup` (`failure.palrup`) file will be created in Mallob's log directory.
 
-As described above, a PalRUP proof can be stored on local disks when it was created on a distributed system. If this is the case, make sure to run Mallob with the `-palrup-use-local-disks=1` option.
+#### PalRUP's modes of execution:
+| Symbol | Description |
+| -- | -- |
+| l | Checks a PalRUP proof |
+| d | Checks a blind-PalRUP proof |
+| D | Checks and elaborates a blind-PalRUP proof |
+| c | Elaborates a blind-PalRUP proof |
+| a | Checks a PalRUP fragment if it exists, otherwise checks a blind-PalRUP fragment. |
+| A | Same as a, but elaborates any checked blind-PalRUP fragment |
+		
+As described above, a PalRUP proof fragments can be stored on local disks when it was created on a distributed system. If this is the case, make sure to run Mallob with the `-palrup-use-local-disks=1` option.
 
 Non-default options can be passed to the PalRUP-Checker by setting the corresponding Mallob options. See [options.hpp](../src/app/palrupcheck/options.hpp) for details.
 

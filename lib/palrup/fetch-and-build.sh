@@ -3,7 +3,7 @@
 source ../base-build-functions.sh
 dirname="PalRUP-Check"
 
-branchorcommit="d089fd6dd4425f56fb8c62ea96cf2be495b41051" # updated 2026-01-29
+branchorcommit="cb16fac84d8c7cc77d65dd6610633a0ba613e19f" # updated 2026-07-08
 fetch_and_extract $dirname CMakeLists.txt https://github.com/rubenGoetz/PalRUP-Check/archive/${branchorcommit}.zip
 
 sed -i 's/-Werror//g' CMakeLists.txt
@@ -11,8 +11,10 @@ sed -i 's/-Werror//g' CMakeLists.txt
 echo "[$dirname] Building ..."
 mkdir -p build
 cd build
-cmake ..
-make
+cmake .. -DCMAKE_BUILD_TYPE=RELEASE
+make -j
+chmod +x pal_launcher.sh
+chmod +x pal.sh
 cd ..
 echo "[$dirname] Build complete"
 
