@@ -1080,6 +1080,12 @@ JobRequest SchedulingManager::uncommit(Job& job, bool leaving) {
 
 SchedulingManager::AdoptionResult SchedulingManager::tryAdopt(JobRequest& req, JobRequestMode mode, int sender) {
     
+    // Worker is shutting down: never make new commitments. A job committed here
+    // would not be forgotten anymore, leaving the job janitor waiting forever.
+    if (_job_registry.isTerminating()) {
+        return REJECT;
+    }
+
     // Already have another commitment?
     if (_job_registry.committed()) {
         return REJECT;

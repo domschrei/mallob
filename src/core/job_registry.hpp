@@ -175,6 +175,9 @@ public:
     void setTerminating() {
         _terminating = true;
     }
+    bool isTerminating() const {
+        return _terminating;
+    }
 
     void checkOldJobs() {
         // Find "forgotten" jobs in destruction queue which can now be destructed.
