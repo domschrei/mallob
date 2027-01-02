@@ -38,6 +38,10 @@ if mkdir "$dest/.movelock" 2>/dev/null ; then
     cd "$prevdir"
 fi
 
+# Remove leftover shared memory, so the next instance can't pick it up
+# (relevant when we run multiple instances (e.g. with 48 cores each) on one 192-core node) 
+rm -rf /dev/shm/edu.kit.iti.mallob*
+
 touch "$dest/.done.$(hostname)"
 while [ "$(ls -1 "$dest"/.done.* 2>/dev/null | wc -l)" -lt "${numnodes:-1}" ]; do sleep 1; done
 touch "$dest/.alldone"

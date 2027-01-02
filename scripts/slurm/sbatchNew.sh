@@ -45,6 +45,11 @@ onHoreka() {
   [[ $PROJECT == *toolbox* ]]
 }
 
+
+onOtus() {
+  [[ $PC2SYSNAME =~ "Otus" ]] 
+}
+
 # For debugging
 hostname
 module list
@@ -69,6 +74,9 @@ if onHoreka ; then
         exit 1
     fi
     globallogdir_base="$HOREKAWORK/$globallogdir_base"
+elif onOtus ; then 
+    : "${PROJECT:?PROJECT is not set in sbatchNew}"
+    globallogdir_base="$PC2PFS/$PROJECT/nicco/$globallogdir_base"
 else
     # SuperMUC Work
     if [ -d "$WORK_$DS_PROJECTNAME" ]; then
@@ -78,6 +86,11 @@ fi
 
 # SCRATCH
 #if [ -d "$SCRATCH" ]; then globallogdir_base="$SCRATCH/$globallogdir_base"; fi
+if onOtus ; then
+	SCRATCH="$PC2PFS/$PROJECT/nicco"
+  # Otus has explicitly advertised node-local fast SSDs, reachable via /tmp
+	TMPDIR="/tmp/nicco"
+fi
 
 echo "SCRATCH is: $SCRATCH"
 echo "TMPDIR is:  $TMPDIR"
@@ -87,6 +100,10 @@ echo "$(hostname) rank ${OMPI_COMM_WORLD_RANK:-$PMI_RANK}: $(grep Cpus_allowed_l
 localtmpdir_base=${SCRATCH}/tmp/$DS_JOBNAME-$SLURM_JOB_ID # fast (?) disk
 if onHoreka ; then
   # they advise to use $TMPDIR, though according to my logs above it also points to /scratch anyways...
+  localtmpdir_base=${TMPDIR}/tmp/$DS_JOBNAME-$SLURM_JOB_ID #
+fi
+
+if onOtus ; then 
   localtmpdir_base=${TMPDIR}/tmp/$DS_JOBNAME-$SLURM_JOB_ID #
 fi
 
@@ -115,7 +132,7 @@ slurm_job_end=${SLURM_JOB_END_TIME:-$(( starttime + $DS_RUNTIME ))}
 slurm_time_left() { echo $(( slurm_job_end - $(date +%s) )); }
 
 # Buffer times for within Mallob (startup, teardown, ...) and for operations within this sbatch (prolog, epilog, ...)
-SLURM_OVERHEAD_BUFFER=80
+SLURM_OVERHEAD_BUFFER=40
 MALLOB_OVERHEAD_BUFFER=20
 
 is_enough_time_remaining() {
@@ -248,7 +265,7 @@ run_worker() {
         preset="$(config/presets/supermuc/satwithpre | tr '\n' ' ')"
         cmd="$build/mallob $preset \
         -mono=$f -jwl=$timeout -T=$(($timeout+$MALLOB_OVERHEAD_BUFFER)) \
-        -pph=${SLURM_NTASKS_PER_NODE} -t=$((${SLURM_CPUS_PER_TASK} / 2)) \
+        -pph=${SLURM_NTASKS_PER_NODE} -t=$((${SLURM_CPUS_PER_TASK} / $SLURM_NTASKS_PER_CORE)) \
         -log=$globallogdir -tmp=$localtmpdir -comment-outputlogdir=$outputlogdir \
         -sro=${globallogdir}/processed-jobs.out \
         -trace-dir=${globallogdir}/ \
@@ -256,7 +273,7 @@ run_worker() {
         -preprocess-config=$DS_ACTORFILE
         "
 
-        # DIVISION BY 2 in the solvercount flag -t=... because the slurm variable counts hwthreads since we activated hyperthreading,
+        # DIVISION BY 2 (SLURM_NTASKS_PER_CORE) per default in the solvercount flag -t=... because the slurm variable counts hwthreads since we activated hyperthreading,
         # but we want to spawn only spawn a SAT-Solver for every physical core, which is half of the number of hwthreads that each process receives
 
 
@@ -279,7 +296,12 @@ run_worker() {
           mpicall="mpirun -n $ntasks_run --host $ompi_hosts --bind-to core --map-by numa:PE=$((SLURM_CPUS_PER_TASK / 2)) --report-bindings \
             -x PATH -x RDMAV_FORK_SAFE -x MALLOC_CONF -x MALLOB_GLOBALLOGDIR -x MALLOB_LOCALTMPDIR \
             -x MALLOB_OUTPUTLOGDIR -x MALLOB_BUILDDIR -x MALLOB_NUMNODES"
-        else
+        elif onOtus ; then
+	# srun is preferred over mpirun, according to the Otus documentation 
+	mpicall="srun --mpi=pmix -N $nodes_per_run -n $ntasks_run -w $hosts \
+	    --ntasks-per-node=$SLURM_NTASKS_PER_NODE --cpus-per-task=$SLURM_CPUS_PER_TASK \
+	    --cpu-bind=cores --distribution=block:block"
+	else
           # SuperMUC: Intel MPI. Factored out the pinning into I_MPI_* variables above
           mpicall="mpiexec -n $ntasks_run -hosts $hosts -ppn $SLURM_NTASKS_PER_NODE -genvall"
         fi
@@ -298,7 +320,11 @@ run_worker() {
         echo "$(date) EPILOG"
         epilog_start=$(date +%s.%N)
 
-        $mpicall scripts/slurm/epilogNew.sh
+	# srun/mpirun epilog only returns once all nodes are done. 
+	# we need the .alldone later in postrun.sh
+	if $mpicall scripts/slurm/epilog3.sh && [ ! -e "$outputlogdir/$i/.movefailed" ]; then
+	    touch "$outputlogdir/$i/.alldone"
+	fi
 
         # Clean up the buffered instance
         [[ -z "$DS_NOBUFFERCOPY" ]] && [[ -n "$buffered_dir" ]] && rm -rf "$buffered_dir"
@@ -319,7 +345,9 @@ run_worker() {
 # Slightly staggered to avoid a burst of simultaneous MPI launches.
 pids=()
 for g in $(seq 0 $(($numgroups-1))); do
-    { run_worker $g 2>&1 | sed -u "s/^/[g$g] /" ; exit ${PIPESTATUS[0]} ; } &
+    # { run_worker $g 2>&1 | sed -u "s/^/[g$g] /" ; exit ${PIPESTATUS[0]} ; } &
+    # there are some irrelevant html parser errors which we dont want to see when we grep for "error"
+    { run_worker $g 2>&1 | sed -u -e '/http_parser/d' -e "s/^/[g$g] /" ; exit ${PIPESTATUS[0]} ; } &
     pids+=($!)
     sleep 1
 done

@@ -11,9 +11,11 @@
 #SBATCH --switches=1 # Force a single island
 
 
+# Some of the above values are overwritten by a custom generatejobchain.sh script
+# when on Horeka2 or Otus cluster
+
 # SBATCH --ear-mpi-dist=openmpi # For OpenMPI
 
-# For Horeka2 we overwrite/add/remove some of these SBATCH values! 
 
 # SuperMUC has TWO processors with 24 physical cores each, totalling 48 physical cores (96 hwthreads)
 # See: https://doku.lrz.de/download/attachments/43321076/SuperMUC-NG_computenode.png

@@ -5,9 +5,18 @@ source $ACCOUNTINFO
 
 # set -e
 
+onHoreka() {
+  [[ $PROJECT == *toolbox* ]]
+}
+
+
+onOtus() {
+  [[ $PC2SYSNAME =~ "Otus" ]] 
+}
+
 jobname="$1"
 outdir="/hppfs/work/$projectname/$username/logs/${jobname}"
-if [[ $PROJECT == *toolbox* ]]; then
+if onHoreka ; then
     # HoreKa
     if [[ -z $HOREKAWORK ]]; then
         echo "Error: \$HOREKAWORK is not set" >&2
@@ -15,6 +24,15 @@ if [[ $PROJECT == *toolbox* ]]; then
     fi
     outdir="$HOREKAWORK/logs/${jobname}"
 fi
+
+if onOtus ; then
+    outdir="$PC2PFS/$PROJECT/nicco/logs/${jobname}"
+    # NOT copying to $PC2PFS, because it has a 500.000 file limit
+    # Instead to $PC2DATA which  does not have such a limit
+    # But we had to use $PC2PFS, because $PC2DATA can be written to only be the login-node, not the compute-nodes
+    # outdir="$PC2DATA/$PROJECT/nicco/logs/${jobname}"
+fi
+
 
 openids=$(cat sbatch/generated/${jobname}/.remaining_ids)
 if ! [ -z "$openids" ]; then
@@ -55,3 +73,8 @@ rmdir sbatch/generated/${jobname}
 echo ""
 echo "If all went well, you can now delete the old log directories by executing:"
 echo "    rm -rf $outdir-*"
+
+PERMANENT=$PC2DATA/$PROJECT/nicco/logs
+mkdir -p $PERMANENT
+mv $outdir $PERMANENT
+
